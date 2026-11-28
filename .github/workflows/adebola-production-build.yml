@@ -1,7 +1,9 @@
-
 name: Adebola College Production Build
 
 on:
+  push:
+    branches:
+      - feature/adebola-github-build
   workflow_dispatch:
 
 permissions:
@@ -29,33 +31,23 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Run application tests
-        run: npm test
-
-      - name: Verify production Supabase settings
+      - name: Verify production Supabase configuration
         shell: bash
         env:
           SUPABASE_URL: ${{ secrets.ADEBOLA_PRODUCTION_SUPABASE_URL }}
           SUPABASE_KEY: ${{ secrets.ADEBOLA_PRODUCTION_SUPABASE_PUBLISHABLE_KEY }}
         run: |
           set -euo pipefail
-
-          if [ -z "$SUPABASE_URL" ]; then
-            echo "::error::Production Supabase URL is missing."
-            exit 1
-          fi
-
-          if [ -z "$SUPABASE_KEY" ]; then
-            echo "::error::Production publishable key is missing."
-            exit 1
-          fi
-
-          if [ "$SUPABASE_URL" != "https://wgixuojzjznktfbqelza.supabase.co" ]; then
-            echo "::error::Wrong Supabase project. Production must use MAIN."
-            exit 1
-          fi
-
+          test -n "$SUPABASE_URL" || { echo "::error::Production Supabase URL is missing."; exit 1; }
+          test -n "$SUPABASE_KEY" || { echo "::error::Production publishable key is missing."; exit 1; }
+          test "$SUPABASE_URL" = "https://wgixuojzjznktfbqelza.supabase.co" || { echo "::error::Wrong Supabase project. Production must use MAIN."; exit 1; }
           echo "Production Supabase configuration verified."
+
+      - name: Install Chrome for browser tests
+        uses: browser-actions/setup-chrome@v2
+        id: chrome
+        with:
+          chrome-version: stable
 
       - name: Build production application
         run: npm run build
@@ -64,10 +56,45 @@ jobs:
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.ADEBOLA_PRODUCTION_SUPABASE_PUBLISHABLE_KEY }}
           NEXT_PUBLIC_SITE_URL: https://adebolacollege.org
 
-      - name: Verify build output
+      - name: Run unit and browser acceptance tests
+        env:
+          PORT: '3000'
+          BROWSER_TEST_BASE_URL: http://127.0.0.1:3000
+          PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH: ${{ steps.chrome.outputs.chrome-path }}
         run: |
-          test -s .next/BUILD_ID
-          echo "Next.js production build verified."
+          set -euo pipefail
+          npm start > "$RUNNER_TEMP/adebola-production-next.log" 2>&1 &
+          server_pid=$!
+          cleanup() {
+            kill "$server_pid" 2>/dev/null || true
+            wait "$server_pid" 2>/dev/null || true
+          }
+          trap cleanup EXIT
+
+          ready=0
+          for attempt in $(seq 1 45); do
+            if curl --fail --silent "$BROWSER_TEST_BASE_URL/" >/dev/null; then
+              ready=1
+              break
+            fi
+            if ! kill -0 "$server_pid" 2>/dev/null; then
+              echo "::error::Production Next.js server exited before becoming ready."
+              cat "$RUNNER_TEMP/adebola-production-next.log"
+              exit 1
+            fi
+            sleep 2
+          done
+
+          if [ "$ready" -ne 1 ]; then
+            echo "::error::Production Next.js server did not become ready."
+            cat "$RUNNER_TEMP/adebola-production-next.log"
+            exit 1
+          fi
+
+          npm test
+
+      - name: Verify build output
+        run: test -s .next/BUILD_ID
 
       - name: Package production application
         run: |
@@ -75,9 +102,14 @@ jobs:
             --exclude=node_modules \
             --exclude=.git \
             --exclude=.next/cache \
+            --exclude=.github \
+            --exclude=tests \
+            --exclude=test-results \
+            --exclude=docs \
+            --exclude=scripts \
+            --exclude=supabase \
             --exclude='.env*' \
             .
-
           test -s "$GITHUB_WORKSPACE/adebola-production-build.tar.gz"
 
       - name: Upload production package
