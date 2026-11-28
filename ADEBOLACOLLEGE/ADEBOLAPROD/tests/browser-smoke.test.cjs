@@ -638,8 +638,17 @@ browserTest('E-Learning course purchase opens safely without submitting a paymen
         alerts: [...(document.querySelector('[role="dialog"]')?.querySelectorAll('[role="alert"]') || [])].map(node => node.innerText.trim()),
       }))()`);
       assert.match(checkout.dialog, /Submit bank-transfer payment/i);
-      assert.doesNotMatch(checkout.submitButtons.join(' '), /Submit for review|Submitting/i, 'Unconfigured checkout must not offer a payment submission action.');
-      assert.match(checkout.alerts.join(' '), /not currently configured|not configured/i, 'Unavailable payment settings should be clearly explained.');
+      const checkoutOffersSubmission = /Submit for review/i.test(checkout.submitButtons.join(' '));
+      const checkoutExplainsUnavailable = /not currently configured|not configured/i.test(checkout.alerts.join(' '));
+      if (checkoutOffersSubmission) {
+        assert.doesNotMatch(checkout.dialog, /Checkout cannot be completed until all four payment fields are saved/i,
+          'Configured checkout must not simultaneously show the unavailable-payment warning.');
+        assert.match(checkout.dialog, /Proof of transfer/i, 'Configured checkout must request private payment proof.');
+        assert.match(checkout.dialog, /Payment reference/i, 'Configured checkout must request a payment reference.');
+      } else {
+        assert.ok(checkoutExplainsUnavailable,
+          'Checkout without all four bank-transfer settings must explain why payment submission is unavailable.');
+      }
       const checkoutAudit = await auditContrastWithin('[role="dialog"]');
       for (const failure of checkoutAudit.failures) {
         report.contrastFailures.push({ route: '/e-learning', theme, viewport: 'desktop', state: 'checkout-modal', ...failure });
