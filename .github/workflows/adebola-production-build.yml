@@ -1,0 +1,88 @@
+
+name: Adebola College Production Build
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: ADEBOLACOLLEGE/ADEBOLAPROD
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22.23.5'
+          cache: npm
+          cache-dependency-path: ADEBOLACOLLEGE/ADEBOLAPROD/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run application tests
+        run: npm test
+
+      - name: Verify production Supabase settings
+        shell: bash
+        env:
+          SUPABASE_URL: ${{ secrets.ADEBOLA_PRODUCTION_SUPABASE_URL }}
+          SUPABASE_KEY: ${{ secrets.ADEBOLA_PRODUCTION_SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          set -euo pipefail
+
+          if [ -z "$SUPABASE_URL" ]; then
+            echo "::error::Production Supabase URL is missing."
+            exit 1
+          fi
+
+          if [ -z "$SUPABASE_KEY" ]; then
+            echo "::error::Production publishable key is missing."
+            exit 1
+          fi
+
+          if [ "$SUPABASE_URL" != "https://wgixuojzjznktfbqelza.supabase.co" ]; then
+            echo "::error::Wrong Supabase project. Production must use MAIN."
+            exit 1
+          fi
+
+          echo "Production Supabase configuration verified."
+
+      - name: Build production application
+        run: npm run build
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.ADEBOLA_PRODUCTION_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.ADEBOLA_PRODUCTION_SUPABASE_PUBLISHABLE_KEY }}
+          NEXT_PUBLIC_SITE_URL: https://adebolacollege.org
+
+      - name: Verify build output
+        run: |
+          test -s .next/BUILD_ID
+          echo "Next.js production build verified."
+
+      - name: Package production application
+        run: |
+          tar -czf "$GITHUB_WORKSPACE/adebola-production-build.tar.gz" \
+            --exclude=node_modules \
+            --exclude=.git \
+            --exclude=.next/cache \
+            --exclude='.env*' \
+            .
+
+          test -s "$GITHUB_WORKSPACE/adebola-production-build.tar.gz"
+
+      - name: Upload production package
+        uses: actions/upload-artifact@v4
+        with:
+          name: adebola-production-build
+          path: adebola-production-build.tar.gz
+          retention-days: 7
