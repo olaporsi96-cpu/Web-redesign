@@ -14,8 +14,7 @@ const { hasAdminRouteAccess } = adminAuthorization;
 const navigation = [
   { label: 'Dashboard', href: '/admin', icon: '⌂', permission: 'view_dashboard' },
   { label: 'Courses', href: '/admin/courses', icon: '▤', permission: 'manage_courses' },
-  { label: 'Lessons', href: '/admin/lessons', icon: '▷', permission: ['manage_lessons', 'publish_unpublish_lessons'] },
-  { label: 'Course Materials', href: '/admin/materials', icon: '▧', permission: 'manage_course_materials' },
+  { label: 'Course Curriculum', href: '/admin/materials', icon: '▧', permission: 'manage_course_materials' },
   { label: 'Students', href: '/admin/students', icon: '♙', permission: ['view_students', 'manage_student_records'] },
   { label: 'Results', href: '/admin/results', icon: '▦', permission: 'manage_results' },
   { label: 'Orders and Payments', href: '/admin/orders', icon: '◷', permission: 'view_orders_payments' },
