@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ConfirmDialog, EmptyState, PageHeading, RetryState, StatusBadge, Toast } from '../../_components/admin-ui';
 import CourseForm from '../../_components/course-form';
+import CourseCurriculumManager from '../../_components/course-curriculum-manager';
+import CourseVideoManager from '../../_components/course-video-manager';
 import { archiveCourseAction, deleteCourseAction, loadCourseAdminData, saveCourseAction } from '../catalogue-actions';
 
 function displayDate(value) {
@@ -19,6 +21,8 @@ export default function CoursesPage() {
   const [statusFilter, setStatusFilter] = useState('all');
   const [editing, setEditing] = useState(null);
   const [confirming, setConfirming] = useState(null);
+  const [curriculumCourseId, setCurriculumCourseId] = useState(null);
+  const [videoCourseId, setVideoCourseId] = useState(null);
   const [toast, setToast] = useState('');
 
   async function refresh() {
@@ -53,6 +57,7 @@ export default function CoursesPage() {
     return matchesText && (statusFilter === 'all' || course.status === statusFilter);
   }), [courses, query, statusFilter]);
   const canPublish = permissions.includes('publish_unpublish_lessons');
+  const canManageCurriculum = permissions.includes('manage_lessons');
 
   async function save(course) {
     const result = await saveCourseAction(course);
@@ -99,15 +104,18 @@ export default function CoursesPage() {
         </div>
         {filtered.length ? (
           <div className="admin-table-wrap"><table className="admin-table">
-            <thead><tr><th>Course</th><th>Category</th><th>Price (NGN)</th><th>Lessons</th><th>Status</th><th>Updated</th><th><span className="sr-only">Actions</span></th></tr></thead>
+            <thead><tr><th>Course</th><th>Category</th><th>Price (NGN)</th><th>Curriculum</th><th>Video</th><th>Status</th><th>Updated</th><th><span className="sr-only">Actions</span></th></tr></thead>
             <tbody>{filtered.map((course) => (
               <tr key={course.id}>
                 <td><strong>{course.title}</strong></td><td>{course.category}</td>
                 <td>{Number(course.price).toLocaleString('en-NG')}</td>
-                <td>{lessons.filter((lesson) => lesson.course_id === course.id && lesson.status !== 'archived').length}</td>
+                <td>{lessons.filter((lesson) => lesson.course_id === course.id && lesson.status !== 'archived').length} items</td>
+                <td>{course.video_path ? 'Attached' : 'Not added'}</td>
                 <td><StatusBadge status={course.status} /></td><td>{displayDate(course.updated_at)}</td>
                 <td><div className="row-actions">
                   <button type="button" className="text-button" onClick={() => setEditing(course)}>Edit</button>
+                  {canManageCurriculum && <button type="button" className="text-button" onClick={() => setCurriculumCourseId(curriculumCourseId === course.id ? null : course.id)}>{curriculumCourseId === course.id ? 'Hide curriculum' : 'Manage curriculum'}</button>}
+                  <button type="button" className="text-button" onClick={() => setVideoCourseId(course.id)}>Manage video</button>
                   {canPublish && course.status !== 'archived' && <button type="button" className="text-button" onClick={async () => {
                     const result = await saveCourseAction({ ...course, status: course.status === 'published' ? 'draft' : 'published' });
                     if (result.ok) { await refresh(); setToast(course.status === 'published' ? 'Course unpublished.' : 'Course published.'); }
@@ -128,6 +136,14 @@ export default function CoursesPage() {
           </>
         )}
       </section>
+      {curriculumCourseId && (() => {
+        const course = courses.find((item) => item.id === curriculumCourseId);
+        return course ? <section className="admin-panel course-curriculum-panel"><CourseCurriculumManager course={course} lessons={lessons} canManage={canManageCurriculum} canPublish={canPublish} onRefresh={refresh} /></section> : null;
+      })()}
+      {videoCourseId && (() => {
+        const course = courses.find((item) => item.id === videoCourseId);
+        return course ? <div className="form-dialog-backdrop"><div className="form-dialog course-video-dialog"><CourseVideoManager course={course} onSaved={refresh} onClose={() => setVideoCourseId(null)} /></div></div> : null;
+      })()}
       {editing && <CourseForm course={editing.isNew ? null : editing} canPublish={canPublish} onSave={save} onClose={() => setEditing(null)} />}
       {confirming && <ConfirmDialog
         title={confirming.action === 'delete' ? 'Delete this course?' : 'Archive this course?'}
