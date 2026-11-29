@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useAdmin } from './admin-provider';
 import { createClient } from '../../utils/supabase/client';
 import ThemeToggle from '../../components/theme-toggle';
@@ -26,6 +26,9 @@ const navigation = [
   { label: 'Admin users', href: '/admin/users', icon: '♙', permission: 'manage_admin_users', mainAdminOnly: true },
   { label: 'Activity', href: '/admin/activity', icon: '◷', permission: 'view_dashboard', mainAdminOnly: true },
 ];
+
+const ADMIN_INACTIVITY_TIMEOUT_MS = 30 * 60 * 1000;
+const ADMIN_ACTIVITY_STORAGE_KEY = 'adebola-admin-last-activity';
 
 function isPortalPage(pathname) {
   return pathname === '/admin/login'
@@ -60,6 +63,8 @@ export function AdminShell({ children }) {
   const { adminProfile, canAdmin } = useAdmin();
   const [logoutError, setLogoutError] = useState('');
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const inactivityTimer = useRef(null);
+  const lastActivityWrite = useRef(0);
 
   async function logout() {
     setLogoutError('');
@@ -72,6 +77,7 @@ export function AdminShell({ children }) {
         return;
       }
 
+      window.localStorage.removeItem(ADMIN_ACTIVITY_STORAGE_KEY);
       router.replace('/admin/login/main');
       router.refresh();
     } catch (error) {
@@ -80,6 +86,61 @@ export function AdminShell({ children }) {
       setIsLoggingOut(false);
     }
   }
+
+  useEffect(() => {
+    if (isPortalPage(pathname)) return undefined;
+
+    const clearTimer = () => {
+      if (inactivityTimer.current) window.clearTimeout(inactivityTimer.current);
+      inactivityTimer.current = null;
+    };
+
+    const signOutForInactivity = async () => {
+      clearTimer();
+      try {
+        await createClient().auth.signOut();
+      } finally {
+        window.localStorage.removeItem(ADMIN_ACTIVITY_STORAGE_KEY);
+        window.location.replace('/admin/login/main?reason=inactivity');
+      }
+    };
+
+    const scheduleFromLastActivity = () => {
+      clearTimer();
+      const stored = Number(window.localStorage.getItem(ADMIN_ACTIVITY_STORAGE_KEY));
+      const lastActivity = Number.isFinite(stored) && stored > 0 ? stored : Date.now();
+      const remaining = ADMIN_INACTIVITY_TIMEOUT_MS - (Date.now() - lastActivity);
+      if (remaining <= 0) {
+        void signOutForInactivity();
+        return;
+      }
+      inactivityTimer.current = window.setTimeout(signOutForInactivity, remaining);
+    };
+
+    const markActivity = () => {
+      const now = Date.now();
+      if (now - lastActivityWrite.current < 1000) return;
+      lastActivityWrite.current = now;
+      window.localStorage.setItem(ADMIN_ACTIVITY_STORAGE_KEY, String(now));
+      scheduleFromLastActivity();
+    };
+
+    window.localStorage.setItem(ADMIN_ACTIVITY_STORAGE_KEY, String(Date.now()));
+    scheduleFromLastActivity();
+
+    const activityEvents = ['pointerdown', 'keydown', 'scroll', 'touchstart', 'mousemove'];
+    activityEvents.forEach((eventName) => window.addEventListener(eventName, markActivity, { passive: true }));
+    const onStorage = (event) => {
+      if (event.key === ADMIN_ACTIVITY_STORAGE_KEY) scheduleFromLastActivity();
+    };
+    window.addEventListener('storage', onStorage);
+
+    return () => {
+      clearTimer();
+      activityEvents.forEach((eventName) => window.removeEventListener(eventName, markActivity));
+      window.removeEventListener('storage', onStorage);
+    };
+  }, [pathname]);
 
   if (isPortalPage(pathname)) return children;
   const canOpenRoute = hasAdminRouteAccess(adminProfile, pathname, adminProfile.permissions);
