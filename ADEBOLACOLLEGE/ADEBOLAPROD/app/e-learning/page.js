@@ -87,7 +87,7 @@ export default async function ELearningPage() {
           <div>
             <span className="eyebrow eyebrow-light">The learning experience</span>
             <h2>Designed to complement classroom learning.</h2>
-            <p>Browse current courses and lessons. Protected lesson materials are delivered only to learners with an approved course-access grant.</p>
+            <p>Browse available lessons within each course. Course videos and curriculum resources are available to learners with an approved course-access grant.</p>
           </div>
           <div className="info-panel info-panel-light">
             <span className="eyebrow">Standardized Tests</span>
@@ -101,8 +101,8 @@ export default async function ELearningPage() {
         <div className="container-narrow">
           <div className="section-header">
             <span className="eyebrow">E-Learning support</span>
-            <h2>Questions about lessons or resources?</h2>
-            <p>For course enquiries or assistance with a bank-transfer submission, contact the College.</p>
+            <h2>Questions about courses or resources?</h2>
+            <p>For lesson enquiries or assistance with a bank-transfer submission, contact the College.</p>
           </div>
           <ContactEmailLink type="elearning" className="btn btn-outline" />
         </div>
