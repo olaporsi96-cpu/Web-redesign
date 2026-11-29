@@ -141,7 +141,7 @@ export default function EducationalVideoAdminPage() {
             </label>
             {previewUrl ? <video className="educational-video-preview" controls preload="metadata" src={previewUrl}>Your browser does not support video playback.</video>
               : currentUrl ? <video className="educational-video-preview" controls preload="metadata" src={currentUrl}>Your browser does not support video playback.</video>
-                : <p className="admin-form-note">No video is saved yet. The public page will show a clearly marked placeholder until a video is published.</p>}
+                : <p className="admin-form-note">No video is saved yet. Choose an MP4 file above (up to 250 MB) to enable the upload button. The public page will show a placeholder until a video is published.</p>}
             {file && <p className="field-hint">Selected: {file.name} · {(file.size / (1024 * 1024)).toFixed(1)} MB</p>}
             {busy && <progress className="upload-progress" aria-label="Video upload in progress" />}
             <label className="video-publish-option"><input type="checkbox" checked={published} onChange={(event) => setPublished(event.target.checked)} disabled={busy} /> Publish on the public E-Learning page</label>

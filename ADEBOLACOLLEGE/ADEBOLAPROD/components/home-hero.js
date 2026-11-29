@@ -15,6 +15,17 @@ export default function HomeHero() {
 
   return (
     <section className="page-hero home-hero">
+      <div className="home-hero-background" aria-hidden="true">
+        <Image
+          src={image}
+          alt=""
+          fill
+          priority
+          sizes="100vw"
+          unoptimized={image !== defaultImage}
+          className="home-hero-background-image"
+        />
+      </div>
       <div className="container page-hero-inner">
         <div className="home-hero-copy">
           <span className="eyebrow eyebrow-light">Adebola College · Ilorin, Kwara State</span>
@@ -23,25 +34,6 @@ export default function HomeHero() {
             <Link href={primaryHref} className="btn btn-primary">{settings?.primaryButtonLabel || 'Explore admissions'}</Link>
             <Link href={secondaryHref} className="btn btn-secondary">{settings?.secondaryButtonLabel || 'About the College'}</Link>
           </div>
-        </div>
-
-        <div className="school-visual">
-          <Image
-            src={image}
-            alt={settings?.heroImageAlt || 'Students playing on the school field in front of a College building.'}
-            width={960}
-            height={640}
-            priority
-            unoptimized={image !== defaultImage}
-            className="school-premises-photo"
-          />
-          <Image
-            src="/images/NewPics/Pix25-SchoolLogo.jpg"
-            alt="Adebola College crest"
-            width={338}
-            height={345}
-            className="school-visual-logo"
-          />
         </div>
       </div>
     </section>

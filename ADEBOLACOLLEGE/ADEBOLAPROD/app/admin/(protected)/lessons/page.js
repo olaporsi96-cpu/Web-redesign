@@ -80,6 +80,14 @@ export default function LessonsPage() {
           <button type="button" className="admin-button button-primary" disabled={!courses.some((course) => course.status !== 'archived')} onClick={() => setEditing({ isNew: true })}>＋ Add lesson</button>
         )}
       </div>
+      {!loading && !error && canManage && !courses.some((course) => course.status !== 'archived') && (
+        <div className="admin-info-callout" role="status">
+          <p>
+            Create a course before adding a lesson. Every lesson must belong to an active course.{' '}
+            <a href="/admin/courses">Open Courses</a>.
+          </p>
+        </div>
+      )}
       <section className="admin-panel">
         {loading ? <p className="admin-empty-inline" role="status">Loading lessons…</p> : error ? (
           <RetryState message={error} onRetry={refresh} loading={loading} />

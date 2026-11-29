@@ -89,7 +89,12 @@ export default function ContactPage() {
             <p>Contact Adebola College for admissions, family, academic, and E-Learning enquiries.</p>
           </div>
           <div className="hero-statement">
-            <span className="hero-statement-mark" aria-hidden="true">Il</span>
+            <span className="hero-statement-mark hero-location-mark" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="52" height="52" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z" />
+                <circle cx="12" cy="10" r="2.5" />
+              </svg>
+            </span>
             <p>51 Gaa Akanbi Road<br />Ilorin, Kwara State</p>
             <span className="hero-statement-caption">Adebola College · Ilorin, Kwara State</span>
           </div>

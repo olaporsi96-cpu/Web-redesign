@@ -60,7 +60,6 @@ export default async function ELearningPage() {
             </div>
           </div>
           <div className="hero-statement">
-            <span className="hero-statement-mark" aria-hidden="true">e</span>
             <p>Study at your pace.<br />Learn from anywhere.</p>
             <span className="hero-statement-caption">Learn at your pace. Learn from anywhere.</span>
           </div>
