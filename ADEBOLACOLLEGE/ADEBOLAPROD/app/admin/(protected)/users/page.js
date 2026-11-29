@@ -71,11 +71,11 @@ function SubAdminForm({ account, onSave, onClose }) {
           <p className="admin-form-note">
             {account
               ? 'Changes take effect immediately. Sub-Admins cannot manage Admin accounts or grant permissions.'
-              : 'A Supabase invitation request will be sent. Final email delivery depends on the TEST or production SMTP configuration. The invited person sets their own password before signing in.'}
+              : 'A secure invitation will be sent through the email provider configured for this Supabase project. The invited person will set their password before signing in.'}
           </p>
           {!account && (
             <p className="admin-form-note">
-              TEST email delivery is limited to 2 emails per hour and SMTP is disabled. Normal school delivery requires a verified sending domain and configured SMTP provider. Failed invitations are not reported as sent.
+              Check the Supabase Auth email delivery logs if the recipient does not receive the invitation.
             </p>
           )}
           <label>
