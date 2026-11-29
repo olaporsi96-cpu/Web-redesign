@@ -1,6 +1,5 @@
 const routePermissions = [
   ['/admin/courses', ['manage_courses', 'manage_courses_lessons']],
-  ['/admin/lessons', ['manage_lessons', 'manage_courses_lessons', 'publish_unpublish_lessons']],
   ['/admin/materials', ['manage_course_materials']],
   ['/admin/students', ['view_students', 'manage_student_records']],
   ['/admin/results', ['manage_results']],
@@ -85,7 +84,6 @@ function getAdminLandingPath(profile, permissions = []) {
   const routes = [
     '/admin',
     '/admin/courses',
-    '/admin/lessons',
     '/admin/materials',
     '/admin/students',
     '/admin/results',
