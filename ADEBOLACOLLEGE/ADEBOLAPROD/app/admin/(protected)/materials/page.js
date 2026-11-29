@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { createClient } from '../../../../utils/supabase/client';
 import { ConfirmDialog, EmptyState, FormDialog, PageHeading, RetryState, Toast } from '../../_components/admin-ui';
-import { loadMaterials, removeMaterialAction, saveMaterialAction } from '../catalogue-actions';
+import { loadMaterials, removeMaterialAction, saveMaterialAction, sendCourseMaterialLinkAction } from '../catalogue-actions';
 import courseMaterialValidation from '../../../../utils/course-material.cjs';
 
 const {
@@ -66,6 +66,9 @@ export default function MaterialsPage() {
   const [replaceMaterialId, setReplaceMaterialId] = useState(null);
   const [removing, setRemoving] = useState(null);
   const [toast, setToast] = useState('');
+  const [sharingMaterial, setSharingMaterial] = useState(null);
+  const [shareEmail, setShareEmail] = useState('');
+  const [sharing, setSharing] = useState(false);
 
   async function refresh() {
     setLoading(true);
@@ -179,6 +182,24 @@ export default function MaterialsPage() {
     }
   }
 
+  async function sendMaterialLink(event) {
+    event.preventDefault();
+    if (!sharingMaterial || sharing) return;
+    setSharing(true);
+    setError('');
+    try {
+      const result = await sendCourseMaterialLinkAction(sharingMaterial.id, shareEmail);
+      if (!result.ok) throw new Error(result.error);
+      setToast('Private curriculum link sent to ' + shareEmail.trim() + '. The link expires after 24 hours.');
+      setSharingMaterial(null);
+      setShareEmail('');
+    } catch (shareError) {
+      setError(shareError instanceof Error ? shareError.message : 'Unable to email the curriculum link.');
+    } finally {
+      setSharing(false);
+    }
+  }
+
   async function remove() {
     const result = await removeMaterialAction(removing.id);
     setRemoving(null);
@@ -196,11 +217,11 @@ export default function MaterialsPage() {
 
   return (
     <>
-      <PageHeading title="Course Materials" description="Upload multiple PDF or MP4 files to a course or a specific lesson. Students need approved course access to view them." />
+      <PageHeading title="Course Curriculum" description="Manage course PDFs and supporting resources. Attach files to a course or a curriculum item, preview them, or email a secure link." />
       {error && <p className="field-error" role="alert">{error}</p>}
       <section className="admin-panel">
-        <div className="panel-heading"><div><h2>Course and lesson materials</h2><p>Files are stored privately and delivered through short-lived signed URLs.</p></div></div>
-        {loading ? <p className="admin-empty-inline" role="status">Loading lesson materials…</p> : loadError ? (
+        <div className="panel-heading"><div><h2>Course curriculum resources</h2><p>Files are private. Learners with course access can view them; emailed links expire after 24 hours.</p></div></div>
+        {loading ? <p className="admin-empty-inline" role="status">Loading course curriculum…</p> : loadError ? (
           <RetryState message={loadError} onRetry={refresh} loading={loading} />
         ) : courses.length ? (
           <>
@@ -215,12 +236,12 @@ export default function MaterialsPage() {
                   {courses.map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}
                 </select>
               </label>
-              <label>Attach material to
+              <label>Attach curriculum to
                 <select value={targetLessonId} onChange={(event) => {
                   setTargetLessonId(event.target.value);
                   setReplaceMaterialId(null);
                 }} disabled={!targetCourseId || Boolean(busy)}>
-                  <option value="">Whole course (not assigned to a lesson)</option>
+                  <option value="">Course overview (not assigned to a curriculum item)</option>
                   {selectedCourseLessons.map((lesson) => (
                     <option key={lesson.id} value={lesson.id}>{lesson.title}</option>
                   ))}
@@ -249,7 +270,7 @@ export default function MaterialsPage() {
               </label>
             </div>
             <div className="admin-table-wrap"><table className="admin-table">
-              <thead><tr><th>Course</th><th>Area</th><th>File</th><th>Actions</th></tr></thead>
+              <thead><tr><th>Course</th><th>Curriculum area</th><th>File</th><th>Actions</th></tr></thead>
               <tbody>{materials.map((material) => {
                 const course = courses.find((item) => item.id === material.course_id);
                 const lesson = lessons.find((item) => item.id === material.lesson_id);
@@ -261,6 +282,11 @@ export default function MaterialsPage() {
                     <button type="button" className="text-button" disabled={Boolean(busy)} onClick={() => previewMaterial(material)}>
                       Preview {material.mime_type === 'video/mp4' ? 'video' : 'PDF'}
                     </button>
+                    <button type="button" className="text-button" disabled={Boolean(busy)} onClick={() => {
+                      setSharingMaterial(material);
+                      setShareEmail('');
+                      setError('');
+                    }}>Email link</button>
                     <button type="button" className="text-button" disabled={Boolean(busy)} onClick={() => {
                       setTargetCourseId(material.course_id);
                       setTargetLessonId(material.lesson_id || '');
@@ -299,6 +325,23 @@ export default function MaterialsPage() {
           </div>
         )}
       </section>
+      {sharingMaterial && <FormDialog
+        title="Email course curriculum link"
+        onClose={() => { if (!sharing) { setSharingMaterial(null); setShareEmail(''); } }}
+      >
+        <form className="admin-form" onSubmit={sendMaterialLink}>
+          <p className="admin-form-note">
+            Send a private link to “{sharingMaterial.file_name}”. The recipient can open the file for 24 hours. Treat the link as private.
+          </p>
+          <label>Recipient email
+            <input type="email" value={shareEmail} onChange={(event) => setShareEmail(event.target.value)} maxLength={254} required disabled={sharing} />
+          </label>
+          <div className="dialog-actions">
+            <button type="button" className="admin-button button-secondary" onClick={() => setSharingMaterial(null)} disabled={sharing}>Cancel</button>
+            <button type="submit" className="admin-button button-primary" disabled={sharing || !shareEmail.trim()}>{sharing ? 'Sending…' : 'Send link'}</button>
+          </div>
+        </form>
+      </FormDialog>}
       {materialPreview && <FormDialog
         title={`Preview ${materialPreview.material.file_name}`}
         onClose={() => setMaterialPreview(null)}
