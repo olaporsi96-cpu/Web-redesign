@@ -82,7 +82,7 @@ export async function loadCourseAdminData() {
       || permissions.includes('publish_unpublish_lessons')
     ) {
       const { data: courses, error } = await supabase.from('courses')
-        .select('id,title,category,description,price,status,created_at,updated_at')
+        .select('id,title,category,description,price,status,video_path,video_file_name,created_at,updated_at')
         .order('updated_at', { ascending: false });
       if (error) throw error;
       data.courses = courses;
@@ -126,6 +126,74 @@ export async function saveCourseAction(course) {
     return { ok: true, id: data };
   } catch (error) {
     return failure(error, 'Saving the course');
+  }
+}
+
+export async function saveCourseVideoAction(courseId, path, fileName) {
+  if (!/^[0-9a-f-]{36}$/i.test(courseId || '')
+    || typeof path !== 'string'
+    || typeof fileName !== 'string'
+    || !fileName.toLowerCase().endsWith('.mp4')) {
+    return { ok: false, error: 'Select a valid MP4 video for this course.' };
+  }
+  try {
+    const { supabase } = await getAdminContext('manage_courses');
+    const { data: uploaded, error: downloadError } = await supabase.storage
+      .from('course-videos').download(path);
+    if (downloadError) throw new Error('The uploaded course video could not be verified: ' + downloadError.message);
+    if (!uploaded || uploaded.size < 1 || uploaded.size > 250 * 1024 * 1024) {
+      throw new Error('Course videos must be no larger than 250 MB.');
+    }
+    const { isMp4Signature } = require('../../../../utils/course-video.cjs');
+    const signature = new Uint8Array(await uploaded.slice(0, 12).arrayBuffer());
+    if (!isMp4Signature(signature)) throw new Error('The uploaded file does not have a valid MP4 signature.');
+
+    const { data: previous, error: currentError } = await supabase.from('courses')
+      .select('video_path').eq('id', courseId).maybeSingle();
+    if (currentError) throw currentError;
+    if (!previous) throw new Error('Course not found.');
+
+    const { error } = await supabase.rpc('save_course_video', {
+      target_course_id: courseId,
+      requested_video_path: path,
+      requested_video_file_name: fileName,
+    });
+    if (error) throw error;
+
+    let warning = '';
+    if (previous.video_path && previous.video_path !== path) {
+      const { error: removeError } = await supabase.storage.from('course-videos').remove([previous.video_path]);
+      if (removeError) warning = 'The new course video was saved, but the replaced video could not be removed: ' + removeError.message;
+    }
+    return { ok: true, warning };
+  } catch (error) {
+    return failure(error, 'Saving the course video');
+  }
+}
+
+export async function deleteCourseVideoAction(courseId) {
+  if (!/^[0-9a-f-]{36}$/i.test(courseId || '')) return { ok: false, error: 'The course is invalid.' };
+  try {
+    const { supabase } = await getAdminContext('manage_courses');
+    const { data: current, error: currentError } = await supabase.from('courses')
+      .select('video_path').eq('id', courseId).maybeSingle();
+    if (currentError) throw currentError;
+    if (!current) throw new Error('Course not found.');
+    if (!current.video_path) return { ok: true };
+
+    const { error } = await supabase.rpc('save_course_video', {
+      target_course_id: courseId,
+      requested_video_path: null,
+      requested_video_file_name: null,
+    });
+    if (error) throw error;
+    const { error: removeError } = await supabase.storage.from('course-videos').remove([current.video_path]);
+    return {
+      ok: true,
+      warning: removeError ? 'Course video metadata was cleared, but the stored file could not be deleted: ' + removeError.message : '',
+    };
+  } catch (error) {
+    return failure(error, 'Deleting the course video');
   }
 }
 
