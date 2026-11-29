@@ -169,14 +169,14 @@ export default function LearningCatalogue({ courses, lessons, paymentSettings })
       )}
 
       <div className="section-header section-heading-row learning-catalogue-heading">
-        <div><span className="eyebrow">Learning categories</span><h2>Available courses</h2></div>
-        <p>Lesson files are private and require an approved course-access grant.</p>
+        <div><span className="eyebrow">Learning categories</span><h2>Available Lessons</h2></div>
+        <p>Each course includes its curriculum, protected video and supporting resources. Access is available after payment approval.</p>
       </div>
 
       <div className="catalogue-toolbar">
         <label className="catalogue-search">
           <span aria-hidden="true">⌕</span><span className="sr-only">Search courses and lessons</span>
-          <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search courses or lessons" />
+          <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search available lessons" />
         </label>
         <div className="catalogue-category-filters" role="group" aria-label="Filter by category">
           {['All categories', ...categories].map((item) => (
@@ -195,11 +195,11 @@ export default function LearningCatalogue({ courses, lessons, paymentSettings })
                 <h3>{course.title}</h3>
                 {course.description && <p>{course.description}</p>}
                 <Link className="btn btn-outline catalogue-open-button" href={`/e-learning/course/${encodeURIComponent(course.id)}`}>
-                  Course-level materials
+                  Open course curriculum
                 </Link>
                 <dl>
                   <div><dt>Course price</dt><dd>{formatPrice(course.price)}</dd></div>
-                  <div><dt>Published lessons</dt><dd>{courseLessons.length}</dd></div>
+                  <div><dt>Available lessons</dt><dd>{courseLessons.length}</dd></div>
                 </dl>
                 {courseLessons.length > 0 && <ul className="catalogue-lesson-list">
                   {courseLessons.map((lesson) => <li key={lesson.id}>
@@ -223,7 +223,7 @@ export default function LearningCatalogue({ courses, lessons, paymentSettings })
         </div>
       ) : (
         <div className="catalogue-empty" role="status">
-          <h3>{courses.length ? 'No matching courses' : 'No courses available'}</h3>
+          <h3>{courses.length ? 'No matching lessons' : 'No lessons available'}</h3>
           <p>{courses.length
             ? 'Try another category or search term.'
             : 'Published courses will appear here when the College adds them.'}</p>
