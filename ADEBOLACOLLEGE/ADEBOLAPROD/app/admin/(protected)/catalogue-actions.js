@@ -19,6 +19,7 @@ const {
 const { formatSupabaseError } = supabaseError;
 const { profileSelectColumns } = accountArchiving;
 const { MAX_COURSE_MATERIAL_BYTES, matchesCourseMaterialSignature } = courseMaterialValidation;
+const { isMp4Signature } = courseVideoValidation;
 const { buildPaymentSettingsRpcArgs } = paymentSettings;
 
 const PERMISSIONS = [
@@ -144,7 +145,6 @@ export async function saveCourseVideoAction(courseId, path, fileName) {
     if (!uploaded || uploaded.size < 1 || uploaded.size > 250 * 1024 * 1024) {
       throw new Error('Course videos must be no larger than 250 MB.');
     }
-    const { isMp4Signature } = require('../../../../utils/course-video.cjs');
     const signature = new Uint8Array(await uploaded.slice(0, 12).arrayBuffer());
     if (!isMp4Signature(signature)) throw new Error('The uploaded file does not have a valid MP4 signature.');
 
@@ -437,6 +437,59 @@ export async function removeMaterialAction(materialId) {
     return { ok: true };
   } catch (error) {
     return failure(error);
+  }
+}
+
+
+export async function sendCourseMaterialLinkAction(materialId, recipientEmail) {
+  if (!/^[0-9a-f-]{36}$/i.test(materialId || '')
+    || typeof recipientEmail !== 'string'
+    || recipientEmail.trim().length > 254
+    || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipientEmail.trim())) {
+    return { ok: false, error: 'Enter a valid recipient email address.' };
+  }
+  try {
+    const { supabase } = await getAdminContext('manage_course_materials');
+    const { data: material, error: materialError } = await supabase.from('course_materials')
+      .select('course_id,lesson_id,storage_path,file_name,mime_type')
+      .eq('id', materialId).maybeSingle();
+    if (materialError) throw materialError;
+    if (!material) throw new Error('The selected curriculum file no longer exists.');
+
+    const [{ data: course, error: courseError }, signed] = await Promise.all([
+      supabase.from('courses').select('title').eq('id', material.course_id).maybeSingle(),
+      supabase.storage.from('course-materials').createSignedUrl(material.storage_path, 24 * 60 * 60),
+    ]);
+    if (courseError) throw courseError;
+    if (!course) throw new Error('The course for this curriculum file could not be found.');
+    if (signed.error || !signed.data?.signedUrl) throw signed.error || new Error('Storage did not return a share link.');
+
+    const link = signed.data.signedUrl;
+    const subject = 'Adebola College course curriculum: ' + course.title;
+    const text = [
+      'A course curriculum resource has been shared with you by Adebola College.',
+      'Course: ' + course.title,
+      'File: ' + material.file_name,
+      'This private link expires in 24 hours. Do not forward it to anyone else.',
+      '',
+      link,
+    ].join('\n');
+    const safe = (value) => String(value).replace(/[&<>"']/g, (character) => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+    })[character]);
+    const result = await sendResendEmail({
+      to: recipientEmail.trim(),
+      subject,
+      text,
+      html: '<p>A course curriculum resource has been shared with you by Adebola College.</p>'
+        + '<p><strong>Course:</strong> ' + safe(course.title) + '<br><strong>File:</strong> ' + safe(material.file_name) + '</p>'
+        + '<p><a href="' + safe(link) + '">Open curriculum file</a></p>'
+        + '<p>This private link expires in 24 hours. Do not forward it to anyone else.</p>',
+    });
+    if (!result.ok) throw new Error(result.error);
+    return { ok: true };
+  } catch (error) {
+    return failure(error, 'Sending the curriculum link');
   }
 }
 
