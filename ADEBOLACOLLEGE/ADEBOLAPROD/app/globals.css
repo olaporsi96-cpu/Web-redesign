@@ -1618,6 +1618,9 @@ button, input, textarea, select { font: inherit; }
   color: var(--text);
   background-color: #111c2d;
 }
+:root[data-theme='dark'] .catalogue-order-dialog .field-error {
+  color: #ffb4b4;
+}
 :root[data-theme='dark'] :is(.result-button-secondary, .catalogue-category-filters button) { border-color: #4a5b77; color: #e0e9fb; background: #1b2a40; }
 :root[data-theme='dark'] .catalogue-category-filters button:hover,
 :root[data-theme='dark'] .catalogue-category-filters button.is-selected { border-color: #769cff; color: #101b2c; background: #a7c0ff; }
