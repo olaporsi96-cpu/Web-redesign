@@ -2,13 +2,6 @@
 
 import { useEffect, useState } from 'react';
 import { useWebsiteSettings } from '../../components/website-settings-context';
-const MAX_MESSAGE_WORDS = 400;
-
-function createChallenge() {
-  const first = Math.floor(Math.random() * 9) + 1;
-  const second = Math.floor(Math.random() * 9) + 1;
-  return { first, second, answer: first + second };
-}
 
 function countWords(value) {
   const trimmed = value.trim();
@@ -17,67 +10,83 @@ function countWords(value) {
 
 export default function ContactPage() {
   const settings = useWebsiteSettings();
-  const [form, setForm] = useState({ name: '', email: '', message: '', captcha: '' });
+  const [form, setForm] = useState({ name: '', email: '', message: '', captcha: '', website: '' });
   const [challenge, setChallenge] = useState(null);
   const [errors, setErrors] = useState({});
   const [notice, setNotice] = useState({ type: '', text: '' });
-  const [mailLink, setMailLink] = useState('');
+  const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    setChallenge(createChallenge());
-  }, []);
+  async function loadChallenge() {
+    try {
+      const response = await fetch('/api/contact', { cache: 'no-store' });
+      const result = await response.json();
+      if (!response.ok || !result.ok) throw new Error(result.error || 'Unable to load verification question.');
+      setChallenge({ question: result.question, token: result.token });
+    } catch {
+      setChallenge(null);
+      setNotice({ type: 'error', text: 'Contact verification is temporarily unavailable. Please try again shortly.' });
+    }
+  }
+
+  useEffect(() => { loadChallenge(); }, []);
 
   const handleChange = (event) => {
     const { name, value } = event.target;
     setForm((current) => ({ ...current, [name]: value }));
     setErrors((current) => ({ ...current, [name]: '' }));
     setNotice({ type: '', text: '' });
-    setMailLink('');
   };
 
-  const handleSubmit = (event) => {
+  async function handleSubmit(event) {
     event.preventDefault();
-    const nextErrors = {};
-    const trimmedName = form.name.trim();
-    const trimmedEmail = form.email.trim();
-    const trimmedMessage = form.message.trim();
+    if (busy) return;
 
-    if (!trimmedName) nextErrors.name = 'Enter your name.';
-    if (!trimmedEmail) {
-      nextErrors.email = 'Enter your email address.';
-    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
-      nextErrors.email = 'Enter a valid email address.';
-    }
-    if (!trimmedMessage) {
-      nextErrors.message = 'Enter a message.';
-    } else if (countWords(trimmedMessage) > MAX_MESSAGE_WORDS) {
-      nextErrors.message = `Your message must be ${MAX_MESSAGE_WORDS} words or fewer.`;
-    }
-    if (!challenge || form.captcha.trim() === '' || Number(form.captcha) !== challenge.answer) {
-      nextErrors.captcha = 'The answer does not match the arithmetic question.';
-    }
+    const nextErrors = {};
+    const name = form.name.trim();
+    const email = form.email.trim();
+    const message = form.message.trim();
+
+    if (!name) nextErrors.name = 'Enter your name.';
+    else if (name.length > 100) nextErrors.name = 'Your name must be 100 characters or fewer.';
+    if (!email) nextErrors.email = 'Enter your email address.';
+    else if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) nextErrors.email = 'Enter a valid email address.';
+    if (!message) nextErrors.message = 'Enter a message.';
+    else if (message.length > 12000) nextErrors.message = 'Your message must be 12,000 characters or fewer.';
+    if (!challenge || !form.captcha.trim()) nextErrors.captcha = 'Answer the arithmetic question.';
 
     setErrors(nextErrors);
-    if (Object.keys(nextErrors).length > 0) {
+    if (Object.keys(nextErrors).length) {
       setNotice({ type: 'error', text: 'Please correct the highlighted fields.' });
-      if (challenge && Number(form.captcha) !== challenge.answer) {
-        setChallenge(createChallenge());
-        setForm((current) => ({ ...current, captcha: '' }));
-      }
-      setMailLink('');
       return;
     }
 
-    const subject = `Website enquiry from ${trimmedName}`;
-    const body = `Name: ${trimmedName}\nEmail: ${trimmedEmail}\n\n${trimmedMessage}`;
-    setMailLink(`mailto:${settings.contactEmail}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`);
-    setNotice({
-      type: 'success',
-      text: 'Validation passed. Your message has not been sent. Use the link below to open your email application and send it.',
-    });
-    setChallenge(createChallenge());
-    setForm((current) => ({ ...current, captcha: '' }));
-  };
+    setBusy(true);
+    setNotice({ type: '', text: '' });
+    try {
+      const response = await fetch('/api/contact', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name,
+          email,
+          message,
+          captchaAnswer: form.captcha,
+          challengeToken: challenge.token,
+          website: form.website,
+        }),
+      });
+      const result = await response.json();
+      if (!response.ok || !result.ok) throw new Error(result.error || 'Your message could not be sent.');
+      setNotice({ type: 'success', text: result.message || 'Your message has been sent.' });
+      setForm({ name: '', email: '', message: '', captcha: '', website: '' });
+      await loadChallenge();
+    } catch (error) {
+      setNotice({ type: 'error', text: error instanceof Error ? error.message : 'Your message could not be sent.' });
+      await loadChallenge();
+    } finally {
+      setBusy(false);
+    }
+  }
 
   return (
     <>
@@ -107,120 +116,65 @@ export default function ContactPage() {
             <div className="contact-card">
               <span className="eyebrow">Visit or write</span>
               <h2>Contact information</h2>
-              <address>
-                Adebola College<br />
-                #51 Gaa Akanbi Road<br />
-                Ilorin, Kwara State
-              </address>
-              <a
-                className="text-link"
-                href="https://www.google.com/maps/search/?api=1&query=%2351+Gaa+Akanbi+Road+Ilorin+Kwara+State"
-                target="_blank"
-                rel="noreferrer"
-              >
+              <address>Adebola College<br />#51 Gaa Akanbi Road<br />Ilorin, Kwara State</address>
+              <a className="text-link" href="https://www.google.com/maps/search/?api=1&query=%2351+Gaa+Akanbi+Road+Ilorin+Kwara+State" target="_blank" rel="noreferrer">
                 Find the address on a map <span aria-hidden="true">↗</span>
               </a>
             </div>
-
             <div className="contact-card contact-card-emphasis">
               <span className="eyebrow eyebrow-light">Email the College</span>
               <h2>Contact enquiries</h2>
-              <a className="contact-email" href={`mailto:${settings.contactEmail}`}>{settings.contactEmail}</a>
+              <a className="contact-email" href="mailto:contactus@adebolacollege.org">contactus@adebolacollege.org</a>
             </div>
-
             <div className="contact-card">
               <span className="eyebrow">Telephone</span>
               <h2>Call the College</h2>
-              {settings.contactPhonePrimary && <p><a className="contact-email" href={`tel:${settings.contactPhonePrimary.replace(/[^\d+]/g, '')}`}>{settings.contactPhonePrimary}</a></p>}
-              {settings.contactPhoneSecondary && <p><a className="contact-email" href={`tel:${settings.contactPhoneSecondary.replace(/[^\d+]/g, '')}`}>{settings.contactPhoneSecondary}</a></p>}
+              {settings.contactPhonePrimary && <p><a className="contact-email" href={'tel:' + settings.contactPhonePrimary.replace(/[^\d+]/g, '')}>{settings.contactPhonePrimary}</a></p>}
+              {settings.contactPhoneSecondary && <p><a className="contact-email" href={'tel:' + settings.contactPhoneSecondary.replace(/[^\d+]/g, '')}>{settings.contactPhoneSecondary}</a></p>}
             </div>
-
           </div>
 
           <div className="form-shell contact-form-shell">
             <span className="eyebrow">Send an enquiry</span>
             <h2>Write to Adebola College</h2>
-            <p className="form-intro">
-              Complete the form to prepare an email. This website does not send or store your message.
-            </p>
+            <p className="form-intro">Complete the form and your message will be sent directly to contactus@adebolacollege.org.</p>
             <form onSubmit={handleSubmit} noValidate>
               <div className="form-grid">
                 <div className="field full">
-                  <label htmlFor="name">Your name</label>
-                  <input
-                    id="name"
-                    name="name"
-                    autoComplete="name"
-                    value={form.name}
-                    onChange={handleChange}
-                    aria-invalid={Boolean(errors.name)}
-                    aria-describedby={errors.name ? 'name-error' : undefined}
-                  />
-                  {errors.name && <span id="name-error" className="field-error">{errors.name}</span>}
+                  <label htmlFor="contact-name">Your name</label>
+                  <input id="contact-name" name="name" autoComplete="name" value={form.name} onChange={handleChange} maxLength={100} required aria-invalid={Boolean(errors.name)} aria-describedby={errors.name ? 'contact-name-error' : undefined} />
+                  {errors.name && <span id="contact-name-error" className="field-error">{errors.name}</span>}
                 </div>
-
                 <div className="field full">
-                  <label htmlFor="email">Your email address</label>
-                  <input
-                    id="email"
-                    type="email"
-                    name="email"
-                    autoComplete="email"
-                    value={form.email}
-                    onChange={handleChange}
-                    aria-invalid={Boolean(errors.email)}
-                    aria-describedby={errors.email ? 'email-error' : undefined}
-                  />
-                  {errors.email && <span id="email-error" className="field-error">{errors.email}</span>}
+                  <label htmlFor="contact-email">Your email address</label>
+                  <input id="contact-email" type="email" name="email" autoComplete="email" value={form.email} onChange={handleChange} maxLength={254} required aria-invalid={Boolean(errors.email)} aria-describedby={errors.email ? 'contact-email-error' : undefined} />
+                  {errors.email && <span id="contact-email-error" className="field-error">{errors.email}</span>}
                 </div>
-
                 <div className="field full">
-                  <label htmlFor="message">Message <span className="field-hint">(maximum 400 words)</span></label>
-                  <textarea
-                    id="message"
-                    name="message"
-                    rows={6}
-                    value={form.message}
-                    onChange={handleChange}
-                    aria-invalid={Boolean(errors.message)}
-                    aria-describedby="message-count message-error"
-                  />
+                  <label htmlFor="contact-message">Message</label>
+                  <textarea id="contact-message" name="message" rows={7} value={form.message} onChange={handleChange} maxLength={12000} required aria-invalid={Boolean(errors.message)} aria-describedby="contact-message-count contact-message-error" />
                   <div className="field-meta">
-                    <span id="message-error" className="field-error">{errors.message || ''}</span>
-                    <span id="message-count" className="character-count">{countWords(form.message)}/{MAX_MESSAGE_WORDS} words</span>
+                    <span id="contact-message-error" className="field-error">{errors.message || ''}</span>
+                    <span id="contact-message-count" className="character-count">{form.message.length.toLocaleString()} characters · {countWords(form.message)} words</span>
                   </div>
                 </div>
-
                 <div className="field captcha-field">
-                  <label htmlFor="captcha">
-                    {challenge ? `What is ${challenge.first} + ${challenge.second}?` : 'Loading arithmetic question…'}
-                  </label>
-                  <input
-                    id="captcha"
-                    name="captcha"
-                    type="number"
-                    inputMode="numeric"
-                    required
-                    value={form.captcha}
-                    onChange={handleChange}
-                    aria-invalid={Boolean(errors.captcha)}
-                    aria-describedby={errors.captcha ? 'captcha-error' : undefined}
-                  />
-                  {errors.captcha && <span id="captcha-error" className="field-error">{errors.captcha}</span>}
+                  <label htmlFor="contact-captcha">{challenge?.question || 'Loading arithmetic question…'}</label>
+                  <input id="contact-captcha" name="captcha" type="number" inputMode="numeric" autoComplete="off" value={form.captcha} onChange={handleChange} required aria-invalid={Boolean(errors.captcha)} aria-describedby={errors.captcha ? 'contact-captcha-error' : undefined} />
+                  {errors.captcha && <span id="contact-captcha-error" className="field-error">{errors.captcha}</span>}
+                </div>
+                <div className="contact-honeypot" aria-hidden="true">
+                  <label htmlFor="contact-website">Leave this field empty</label>
+                  <input id="contact-website" name="website" tabIndex={-1} autoComplete="off" value={form.website} onChange={handleChange} />
                 </div>
               </div>
-
-              <button type="submit" className="btn btn-primary form-submit">Prepare email</button>
-
+              <button type="submit" className="btn btn-primary form-submit" disabled={busy || !challenge}>
+                {busy ? 'Sending message…' : 'Send Email'}
+              </button>
               {notice.text && (
-                <div className={`notice ${notice.type}`} role={notice.type === 'error' ? 'alert' : 'status'} aria-live="polite">
+                <div className={'notice ' + notice.type} role={notice.type === 'error' ? 'alert' : 'status'} aria-live="polite">
                   {notice.text}
                 </div>
-              )}
-              {mailLink && (
-                <a className="btn btn-outline mailto-action" href={mailLink}>
-                  Open email application
-                </a>
               )}
             </form>
           </div>
