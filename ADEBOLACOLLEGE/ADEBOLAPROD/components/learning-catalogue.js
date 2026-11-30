@@ -79,9 +79,9 @@ export default function LearningCatalogue({ courses, lessons, paymentSettings })
     let uploadedStudentProofPath = '';
     try {
       const supabase = createClient();
-      const { data: { user }, error: authError } = await supabase.auth.getUser();
-      if (authError) throw new Error(`Unable to verify the current session: ${authError.message}`);
 
+      // Guest checkout is intentionally independent of Supabase Auth. Do not
+      // call auth.getUser() before the guest branch; guests have no session.
       if (checkoutMode === 'guest') {
         if (!proof) throw new Error('Attach a payment receipt to submit a guest order.');
         const mimeType = proofMimeType(proof);
@@ -112,6 +112,9 @@ export default function LearningCatalogue({ courses, lessons, paymentSettings })
         return;
       }
 
+      // Only the signed-in student path verifies an Auth session.
+      const { data: { user }, error: authError } = await supabase.auth.getUser();
+      if (authError) throw new Error(`Unable to verify the student session: ${authError.message}`);
       if (!user) throw new Error('Sign in with an active student account, or choose guest checkout.');
       if (!proof) throw new Error('Attach payment proof to submit as a student.');
       const mimeType = proofMimeType(proof);
