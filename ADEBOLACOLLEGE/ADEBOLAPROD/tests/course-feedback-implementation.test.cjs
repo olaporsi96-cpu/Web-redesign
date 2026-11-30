@@ -36,7 +36,7 @@ test('curriculum administration is contained within the Courses workspace', () =
 
 test('each course can store one private MP4 up to 250 MB and learners receive signed URLs after access checks', () => {
   assert.match(migration, /course-videos/);
-  assert.match(migration, /262144000/);
+  assert.match(migration, /250000000/);
   assert.match(migration, /public = false/);
   assert.match(migration, /save_course_video/);
   assert.match(courseVideoManager, /250 MB/);
