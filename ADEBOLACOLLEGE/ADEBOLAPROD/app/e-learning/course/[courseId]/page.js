@@ -50,7 +50,7 @@ export default async function StudentCourseMaterialsPage({ params }) {
     }));
     if (courseResult.data.video_path) {
       const { data, error } = await supabase.storage.from('course-videos')
-        .createSignedUrl(courseResult.data.video_path, 300);
+        .createSignedUrl(courseResult.data.video_path, 3600);
       if (error) throw error;
       videoUrl = data.signedUrl;
     }
