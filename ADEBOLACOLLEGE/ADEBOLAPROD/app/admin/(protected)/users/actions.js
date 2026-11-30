@@ -139,7 +139,7 @@ export async function inviteSubAdmin({ name, email, permissions }) {
 
     const authAdmin = getAuthAdminClient();
     const redirectTo = createInvitationRedirect(
-      process.env.NEXT_PUBLIC_SITE_URL,
+      process.env.APP_SITE_URL,
       '/auth/confirm?next=accept-subadmin',
     );
     const { data, error } = await authAdmin.auth.admin.inviteUserByEmail(email.trim(), {
@@ -246,7 +246,7 @@ export async function sendSubAdminAccessEmail(id) {
     }
 
     const redirectTo = createInvitationRedirect(
-      process.env.NEXT_PUBLIC_SITE_URL,
+      process.env.APP_SITE_URL,
       '/admin/password-recovery?next=subadmin',
     );
     const { error: resetError } = await supabase.auth.resetPasswordForEmail(data.user.email, { redirectTo });
