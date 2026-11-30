@@ -33,12 +33,15 @@ test('curriculum administration is contained within the Courses workspace', () =
   assert.match(legacyLessons, /redirect\('\/admin\/courses'\)/);
 });
 
-test('each course can store one private MP4 up to 250 MB and learners use protected streaming', () => {
+test('each course stores a private MP4 with the current 50 MB limit and protected streaming', () => {
+  const videoLimitMigration = read('supabase', 'migrations', '20261201000100_course_video_50mb_limit.sql');
   assert.match(migration, /course-videos/);
-  assert.match(migration, /250000000/);
   assert.match(migration, /public = false/);
   assert.match(migration, /save_course_video/);
-  assert.match(courseVideoManager, /250 MB/);
+  assert.match(videoLimitMigration, /file_size_limit = 52428800/);
+  assert.match(videoLimitMigration, /public = false/);
+  assert.match(courseVideoManager, /50 MB/);
+  assert.match(actions, /size > MAX_COURSE_VIDEO_BYTES/);
   assert.match(actions, /saveCourseVideoAction/);
   assert.match(coursePage, /has_course_access/);
   assert.match(coursePage, /\/api\/course-content\/course\//);
