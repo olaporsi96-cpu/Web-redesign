@@ -598,7 +598,17 @@ export async function reviewPaymentOrderAction(id, approve, note = '') {
     });
     if (error) throw error;
 
-    const admin = createAdminClient();
+    let admin;
+    try {
+      admin = createAdminClient();
+    } catch (emailSetupError) {
+      return {
+        ok: true,
+        emailError: emailSetupError instanceof Error
+          ? `The payment decision was saved, but email services are not available: ${emailSetupError.message}`
+          : 'The payment decision was saved, but email services are not available.',
+      };
+    }
 
     // Guest approvals receive the secure seven-day course link below. For
     // signed-in students and all rejections, send a separate status message.
