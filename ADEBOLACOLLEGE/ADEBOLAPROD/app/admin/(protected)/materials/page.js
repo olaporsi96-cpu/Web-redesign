@@ -266,7 +266,7 @@ export default function MaterialsPage() {
                 className="text-button file-action-label"
                 onClick={() => setReplaceMaterialId(null)}
               >
-                Select new material
+                Select curriculum file
               </label>
             </div>
             <div className="admin-table-wrap"><table className="admin-table">
@@ -301,7 +301,7 @@ export default function MaterialsPage() {
               })}</tbody>
             </table></div>
           </>
-        ) : <EmptyState title="No courses yet" description="Add a course before uploading course or lesson materials." />}
+        ) : <EmptyState title="No courses yet" description="Add a course before uploading its curriculum files." />}
         {selected && (
           <div className="material-upload-preview">
             <p><strong>{selected.target.label}</strong> · {selected.file.name} · {(selected.file.size / (1024 * 1024)).toFixed(1)} MB</p>
@@ -320,7 +320,7 @@ export default function MaterialsPage() {
               </div>
             )}
             <button type="button" className="admin-button button-primary" disabled={Boolean(busy)} onClick={uploadSelected}>
-              {busy ? 'Uploading…' : 'Upload selected material'}
+              {busy ? 'Uploading…' : 'Upload curriculum file'}
             </button>
           </div>
         )}
