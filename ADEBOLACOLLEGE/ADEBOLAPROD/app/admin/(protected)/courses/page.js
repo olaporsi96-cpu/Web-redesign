@@ -142,7 +142,7 @@ export default function CoursesPage() {
       })()}
       {videoCourseId && (() => {
         const course = courses.find((item) => item.id === videoCourseId);
-        return course ? <div className="form-dialog-backdrop"><div className="form-dialog course-video-dialog"><CourseVideoManager course={course} onSaved={refresh} onClose={() => setVideoCourseId(null)} /></div></div> : null;
+        return course ? <div className="dialog-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setVideoCourseId(null); }}><section className="form-dialog course-video-dialog" role="dialog" aria-modal="true" aria-label={'Manage video for ' + course.title}><div className="dialog-header"><h2>Course video · {course.title}</h2><button type="button" className="icon-button" aria-label="Close course video manager" onClick={() => setVideoCourseId(null)}>×</button></div><CourseVideoManager course={course} onSaved={refresh} onClose={() => setVideoCourseId(null)} /></section></div> : null;
       })()}
       {editing && <CourseForm course={editing.isNew ? null : editing} canPublish={canPublish} onSave={save} onClose={() => setEditing(null)} />}
       {confirming && <ConfirmDialog
