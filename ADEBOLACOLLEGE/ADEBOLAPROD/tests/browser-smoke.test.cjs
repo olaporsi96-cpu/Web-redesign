@@ -650,16 +650,30 @@ browserTest('E-Learning course purchase opens safely without submitting a paymen
       const checkout = await evaluate(`(() => ({
         dialog: document.querySelector('[role="dialog"]')?.innerText || '',
         submitButtons: [...(document.querySelector('[role="dialog"]')?.querySelectorAll('button') || [])].map(button => button.innerText.trim()),
+        checkoutForm: (() => {
+          const form = document.querySelector('[role="dialog"] .catalogue-checkout-form');
+          if (!form) return null;
+          const style = getComputedStyle(form);
+          return {
+            display: style.display,
+            columns: style.gridTemplateColumns.split(' ').length,
+            labels: [...form.querySelectorAll(':scope > label')].map(label => getComputedStyle(label).display),
+          };
+        })(),
         alerts: [...(document.querySelector('[role="dialog"]')?.querySelectorAll('[role="alert"]') || [])].map(node => node.innerText.trim()),
       }))()`);
       assert.match(checkout.dialog, /Submit bank-transfer payment/i);
-      const checkoutOffersSubmission = /^Pay$/i.test(checkout.submitButtons.join(' '));
+      const checkoutOffersSubmission = checkout.submitButtons.some((button) => /^Pay$/i.test(button));
       const checkoutExplainsUnavailable = /not currently configured|not configured/i.test(checkout.alerts.join(' '));
       if (checkoutOffersSubmission) {
         assert.doesNotMatch(checkout.dialog, /Checkout cannot be completed until all four payment fields are saved/i,
           'Configured checkout must not simultaneously show the unavailable-payment warning.');
         assert.match(checkout.dialog, /Proof of transfer/i, 'Configured checkout must request private payment proof.');
         assert.match(checkout.submitButtons.join(' '), /Pay/i, 'The checkout action should be labelled Pay.');
+        assert.equal(checkout.checkoutForm?.display, 'grid', 'Checkout fields should use a grid layout.');
+        assert.equal(checkout.checkoutForm?.columns, 1, 'Checkout fields should occupy one column.');
+        assert.ok(checkout.checkoutForm?.labels.every((display) => display === 'grid'),
+          'Each checkout field should be arranged vertically.');
         assert.match(checkout.dialog, /Payment reference/i, 'Configured checkout must request a payment reference.');
       } else {
         assert.ok(checkoutExplainsUnavailable,
