@@ -30,7 +30,7 @@ test('curriculum administration is contained within the Courses workspace', () =
   assert.match(coursesPage, /Manage curriculum/);
   assert.match(curriculumManager, /saveLessonAction/);
   assert.match(curriculumManager, /setLessonStatusAction/);
-  assert.match(legacyLessons, /redirect\('\\/admin\\/courses'\\)/);
+  assert.match(legacyLessons, /redirect\('\/admin\/courses'\)/);
 });
 
 test('each course can store one private MP4 up to 250 MB and learners use protected streaming', () => {
