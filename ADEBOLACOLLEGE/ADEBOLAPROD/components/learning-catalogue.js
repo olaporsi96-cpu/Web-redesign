@@ -26,6 +26,7 @@ function formatPrice(value) {
 export default function LearningCatalogue({ courses, lessons, paymentSettings }) {
   const [category, setCategory] = useState('All categories');
   const [query, setQuery] = useState('');
+  const [showAllCourses, setShowAllCourses] = useState(false);
   const [selectedCourse, setSelectedCourse] = useState('');
   const [checkoutMode, setCheckoutMode] = useState('guest');
   const [checkoutModeLoading, setCheckoutModeLoading] = useState(false);
@@ -45,13 +46,15 @@ export default function LearningCatalogue({ courses, lessons, paymentSettings })
       try {
         const { data, error } = await createClient().auth.getUser();
         if (!active) return;
-        if (error) {
-          setMessage(`Unable to check your sign-in status: ${error.message}`);
-        } else {
+        if (!error) {
           setCheckoutMode(data.user ? 'student' : 'guest');
+        } else {
+          // A missing guest session is expected; leave checkout in guest mode.
+          setCheckoutMode('guest');
         }
-      } catch (error) {
-        if (active) setMessage(error instanceof Error ? error.message : 'Unable to check your sign-in status.');
+      } catch {
+        // Guest checkout must remain available when no Auth session exists.
+        if (active) setCheckoutMode('guest');
       } finally {
         if (active) setCheckoutModeLoading(false);
       }
@@ -67,6 +70,7 @@ export default function LearningCatalogue({ courses, lessons, paymentSettings })
       .toLowerCase().includes(query.trim().toLowerCase());
     return matchesCategory && matchesQuery;
   }), [category, courses, lessons, query]);
+  const visibleCourses = showAllCourses ? filteredCourses : filteredCourses.slice(0, 10);
 
   async function submit(event) {
     event.preventDefault();
@@ -190,7 +194,7 @@ export default function LearningCatalogue({ courses, lessons, paymentSettings })
 
       {filteredCourses.length ? (
         <div className="catalogue-demo-grid">
-          {filteredCourses.map((course) => {
+          {visibleCourses.map((course) => {
             const courseLessons = lessons.filter((lesson) => lesson.course_id === course.id);
             return (
               <article className="catalogue-demo-card" key={course.id}>
@@ -230,6 +234,19 @@ export default function LearningCatalogue({ courses, lessons, paymentSettings })
           <p>{courses.length
             ? 'Try another category or search term.'
             : 'Published courses will appear here when the College adds them.'}</p>
+        </div>
+      )}
+
+      {filteredCourses.length > 10 && (
+        <div className="catalogue-view-all">
+          <button
+            className="btn btn-outline"
+            type="button"
+            onClick={() => setShowAllCourses((current) => !current)}
+            aria-expanded={showAllCourses}
+          >
+            {showAllCourses ? 'Show fewer courses' : `View all courses (${filteredCourses.length})`}
+          </button>
         </div>
       )}
 
