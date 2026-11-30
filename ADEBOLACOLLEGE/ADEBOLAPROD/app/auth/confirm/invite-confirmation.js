@@ -16,7 +16,7 @@ export default function InviteConfirmation({ tokenHash, type, next }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const accountName = destinations[next];
-  const isValid = Boolean(tokenHash && type === 'invite' && accountName);
+  const isValid = Boolean(tokenHash && ['invite', 'magiclink'].includes(type) && accountName);
 
   async function confirm() {
     if (!isValid || busy) return;
@@ -55,7 +55,7 @@ export default function InviteConfirmation({ tokenHash, type, next }) {
         {isValid ? (
           <>
             <p>
-              You have been invited to activate a {accountName} account at Adebola College.
+              You have been invited to activate a {accountName} account at Adebola College, or your Main Admin has reissued a secure activation link.
               Press the button below to verify the invitation and continue to password setup.
             </p>
             <button className="admin-button button-primary" type="button" onClick={confirm} disabled={busy}>
