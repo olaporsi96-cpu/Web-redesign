@@ -8,6 +8,7 @@ import invitationRedirect from '../../../../utils/invitation-redirect.cjs';
 import invitationErrors from '../../../../utils/invitation-error.cjs';
 import accountEmailState from '../../../../utils/auth-account-state.cjs';
 import accountArchiving from '../../../../utils/account-archiving.cjs';
+import { resendPendingAccountActivation } from '../../../../utils/pending-invitation-email';
 
 const {
   effectiveAdminPermissions,
@@ -250,19 +251,14 @@ export async function sendStudentAccessEmail(id) {
     }
 
     if (emailAction === 'pending-invitation' || emailAction === 'unconfirmed') {
-      const redirectTo = createInvitationRedirect(
-        process.env.APP_SITE_URL,
-        '/auth/confirm?next=accept-student',
-      );
-      const { data: inviteData, error: inviteError } = await authAdmin.auth.admin.inviteUserByEmail(
-        data.user.email,
-        { data: { name: student.name }, redirectTo },
-      );
-      if (inviteError) return invitationFailure(inviteError, 'student');
-      if (inviteData.user?.id !== student.profile_id) {
-        return { ok: false, error: 'Supabase did not confirm that the renewed invitation belongs to this existing student. No account was deleted or recreated.' };
-      }
-      return { ok: true, invitationResent: true };
+      return resendPendingAccountActivation({
+        authAdmin,
+        email: data.user.email,
+        displayName: student.name,
+        accountLabel: 'Student',
+        expectedUserId: student.profile_id,
+        next: 'accept-student',
+      });
     }
 
     if (emailAction !== 'password-recovery') {
