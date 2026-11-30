@@ -42,26 +42,26 @@ export default function LessonForm({ lesson, courses, onSave, onClose, canPublis
   }
 
   return (
-    <FormDialog title={lesson ? 'Edit lesson' : 'Add lesson'} onClose={onClose}>
+    <FormDialog title={lesson ? 'Edit curriculum item' : 'Add curriculum item'} onClose={onClose}>
       <form className="admin-form" onSubmit={submit}>
-        <label>
+        {courses.length > 1 && <label>
           Course
           <select required value={form.courseId} onChange={(event) => setForm({ ...form, courseId: event.target.value })}>
             {courses.filter((course) => course.status !== 'archived').map((course) => (
               <option key={course.id} value={course.id}>{course.title} · {course.category}</option>
             ))}
           </select>
-        </label>
+        </label>}
         <label>
-          Lesson title
+          Curriculum item title
           <input required maxLength={140} value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} />
         </label>
         <label>
-          Lesson code
+          Curriculum code
           <input maxLength={40} value={form.code || ''} onChange={(event) => setForm({ ...form, code: event.target.value })} placeholder={lesson ? 'Optional' : 'Auto-generated when blank'} />
         </label>
         <label>
-          Lesson description, skills, prerequisites, and recommended textbooks
+          Curriculum description, skills, prerequisites, and recommended textbooks
           <textarea rows={7} maxLength={5000} value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} />
         </label>
         <label>
@@ -79,7 +79,7 @@ export default function LessonForm({ lesson, courses, onSave, onClose, canPublis
         {error && <p className="field-error" role="alert">{error}</p>}
         <div className="dialog-actions">
           <button type="button" className="admin-button button-secondary" onClick={onClose}>Cancel</button>
-          <button type="submit" className="admin-button button-primary" disabled={saving || !courses.length}>{saving ? 'Saving…' : lesson ? 'Save changes' : 'Add lesson'}</button>
+          <button type="submit" className="admin-button button-primary" disabled={saving || !courses.length}>{saving ? 'Saving…' : lesson ? 'Save changes' : 'Add curriculum item'}</button>
         </div>
       </form>
     </FormDialog>
