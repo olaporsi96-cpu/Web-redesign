@@ -19,7 +19,7 @@ const invitationTargets = {
 };
 
 export async function confirmInvitationAfterUserClick({ tokenHash, type, next }) {
-  if (type !== 'invite' || typeof tokenHash !== 'string' || tokenHash.length < 20 || tokenHash.length > 512) {
+  if (!['invite', 'magiclink'].includes(type) || typeof tokenHash !== 'string' || tokenHash.length < 20 || tokenHash.length > 512) {
     return { ok: false, error: 'This invitation link is incomplete or invalid. Ask the Main Admin to send a new invitation.' };
   }
 
@@ -55,13 +55,13 @@ export async function confirmInvitationAfterUserClick({ tokenHash, type, next })
     // this one-time token.
     const { data, error } = await supabase.auth.verifyOtp({
       token_hash: tokenHash,
-      type: 'invite',
+      type,
     });
 
     if (error || !data.user?.id) {
       return {
         ok: false,
-        error: 'This invitation link has expired, was already used, or could not be verified. Ask the Main Admin to check the existing pending account and send a fresh invitation.',
+        error: 'This activation link has expired, was already used, or could not be verified. Ask the Main Admin to issue a fresh link for the existing account.',
       };
     }
 
