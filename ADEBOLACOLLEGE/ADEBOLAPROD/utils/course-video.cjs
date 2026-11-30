@@ -1,4 +1,4 @@
-const MAX_COURSE_VIDEO_BYTES = 250 * 1024 * 1024;
+const MAX_COURSE_VIDEO_BYTES = 250 * 1000 * 1000;
 
 function isMp4Signature(value) {
   const bytes = value instanceof Uint8Array ? value : new Uint8Array(value || []);
