@@ -1,4 +1,4 @@
-const TEST_EMAIL_LIMIT_MESSAGE = 'The TEST Supabase email service is restricted to 2 emails per hour and SMTP is not configured. No email was sent and no retry was attempted. Wait for the limit to clear before trying once more. For normal school delivery, configure a verified sending domain and SMTP provider in the TEST project.';
+const EMAIL_RATE_LIMIT_MESSAGE = 'Supabase Auth temporarily rate-limited email delivery. The request was not accepted. Check the project authentication email provider settings and delivery logs before retrying.';
 
 function isEmailRateLimited(error) {
   const message = error instanceof Error ? error.message : String(error?.message || error || '');
@@ -14,7 +14,7 @@ function invitationFailure(error, accountType) {
     return {
       ok: false,
       rateLimited: true,
-      error: `${TEST_EMAIL_LIMIT_MESSAGE} The ${accountType} invitation was not sent.`,
+      error: `${EMAIL_RATE_LIMIT_MESSAGE} The ${accountType} invitation was not sent.`,
     };
   }
 
@@ -30,7 +30,7 @@ function recoveryEmailFailure(error) {
     return {
       ok: false,
       rateLimited: true,
-      error: `${TEST_EMAIL_LIMIT_MESSAGE} The password-recovery email was not sent.`,
+      error: `${EMAIL_RATE_LIMIT_MESSAGE} The password-recovery email was not sent.`,
     };
   }
   return {

@@ -142,6 +142,14 @@ export default function AdminResultsPage() {
           + Create result
         </button>
       </div>
+      {!isLoading && !loadError && students.length === 0 && (
+        <div className="admin-info-callout" role="status">
+          <p>
+            Add at least one student record before creating a result. Each result must be linked to a student account.{' '}
+            <a href="/admin/students">Open Students</a>.
+          </p>
+        </div>
+      )}
       <div className="admin-info-callout">
         <span aria-hidden="true">ⓘ</span>
         <p>

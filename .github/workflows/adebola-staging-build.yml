@@ -1,0 +1,120 @@
+name: Adebola College Staging Build
+
+on:
+  push:
+    branches:
+      - feature/adebola-github-build
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: ADEBOLACOLLEGE/ADEBOLAPROD
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22.23.5'
+          cache: npm
+          cache-dependency-path: ADEBOLACOLLEGE/ADEBOLAPROD/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Verify staging Supabase configuration
+        shell: bash
+        env:
+          SUPABASE_URL: ${{ secrets.ADEBOLA_STAGING_SUPABASE_URL }}
+          SUPABASE_KEY: ${{ secrets.ADEBOLA_STAGING_SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "$SUPABASE_URL" || { echo "::error::Staging Supabase URL is missing."; exit 1; }
+          test -n "$SUPABASE_KEY" || { echo "::error::Staging publishable key is missing."; exit 1; }
+          test "$SUPABASE_URL" = "https://jmxuffazlpcdwcpqnjau.supabase.co" || { echo "::error::Wrong Supabase project for staging."; exit 1; }
+          echo "Staging Supabase configuration verified."
+
+      - name: Install Chrome for browser tests
+        uses: browser-actions/setup-chrome@v2
+        id: chrome
+        with:
+          chrome-version: stable
+
+      - name: Build staging application
+        run: npm run build
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.ADEBOLA_STAGING_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.ADEBOLA_STAGING_SUPABASE_PUBLISHABLE_KEY }}
+          NEXT_PUBLIC_SITE_URL: https://staging.adebolacollege.org
+
+      - name: Run unit and browser acceptance tests
+        env:
+          PORT: '3000'
+          BROWSER_TEST_BASE_URL: http://127.0.0.1:3000
+          PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH: ${{ steps.chrome.outputs.chrome-path }}
+        run: |
+          set -euo pipefail
+          npm start > "$RUNNER_TEMP/adebola-staging-next.log" 2>&1 &
+          server_pid=$!
+          cleanup() {
+            kill "$server_pid" 2>/dev/null || true
+            wait "$server_pid" 2>/dev/null || true
+          }
+          trap cleanup EXIT
+
+          ready=0
+          for attempt in $(seq 1 45); do
+            if curl --fail --silent "$BROWSER_TEST_BASE_URL/" >/dev/null; then
+              ready=1
+              break
+            fi
+            if ! kill -0 "$server_pid" 2>/dev/null; then
+              echo "::error::Staging Next.js server exited before becoming ready."
+              cat "$RUNNER_TEMP/adebola-staging-next.log"
+              exit 1
+            fi
+            sleep 2
+          done
+
+          if [ "$ready" -ne 1 ]; then
+            echo "::error::Staging Next.js server did not become ready."
+            cat "$RUNNER_TEMP/adebola-staging-next.log"
+            exit 1
+          fi
+
+          npm test
+
+      - name: Verify build output
+        run: test -s .next/BUILD_ID
+
+      - name: Package staging application
+        run: |
+          tar -czf "$GITHUB_WORKSPACE/adebola-staging-build.tar.gz" \
+            --exclude=node_modules \
+            --exclude=.git \
+            --exclude=.next/cache \
+            --exclude=.github \
+            --exclude=tests \
+            --exclude=test-results \
+            --exclude=docs \
+            --exclude=scripts \
+            --exclude=supabase \
+            --exclude='.env*' \
+            .
+          test -s "$GITHUB_WORKSPACE/adebola-staging-build.tar.gz"
+
+      - name: Upload staging package
+        uses: actions/upload-artifact@v4
+        with:
+          name: adebola-staging-build
+          path: adebola-staging-build.tar.gz
+          retention-days: 7

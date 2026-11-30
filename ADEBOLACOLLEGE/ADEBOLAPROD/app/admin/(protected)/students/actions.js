@@ -249,7 +249,7 @@ export async function sendStudentAccessEmail(id) {
       return {
         ok: false,
         unavailable: true,
-        error: 'This account has not activated. Supabase Auth does not provide a safe resend operation for an existing invitation through the current app. No email was sent and no account was recreated. Normal resend requires the TEST project email provider to be configured.',
+        error: 'This account has not activated. No new email was sent and no account was recreated. Verify the pending Auth user and email-provider delivery logs before deciding whether another invitation or recovery action is appropriate.',
       };
     }
     if (emailAction !== 'password-recovery' || data.user.email?.toLowerCase() !== student.email.toLowerCase()) {

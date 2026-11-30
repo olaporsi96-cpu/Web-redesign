@@ -5,14 +5,14 @@ const {
   recoveryEmailFailure,
 } = require('../utils/invitation-error.cjs');
 
-test('rate-limited invitations are explicitly not sent and explain the TEST email restriction', () => {
+test('rate-limited invitations explain the Auth email-provider restriction without assuming TEST', () => {
   const result = invitationFailure(new Error('email rate limit exceeded'), 'Sub-Admin');
   assert.equal(result.ok, false);
   assert.equal(result.rateLimited, true);
-  assert.match(result.error, /2 emails per hour/);
-  assert.match(result.error, /SMTP is not configured/);
-  assert.match(result.error, /verified sending domain and SMTP provider/);
+  assert.match(result.error, /Supabase Auth temporarily rate-limited email delivery/);
+  assert.match(result.error, /authentication email provider settings and delivery logs/);
   assert.match(result.error, /The Sub-Admin invitation was not sent/);
+  assert.doesNotMatch(result.error, /TEST|SMTP is not configured|2 emails per hour/i);
 });
 
 test('HTTP 429 Auth failures are classified as rate limited', () => {
@@ -26,10 +26,11 @@ test('rate-limited recovery emails are never reported as delivered', () => {
   const result = recoveryEmailFailure({ status: 429, message: 'Too many requests' });
   assert.equal(result.ok, false);
   assert.equal(result.rateLimited, true);
-  assert.match(result.error, /password-recovery email was not sent/);
+  assert.match(result.error, /The password-recovery email was not sent/);
+  assert.doesNotMatch(result.error, /TEST|SMTP is not configured|2 emails per hour/i);
 });
 
-test('other Auth failures remain explicit', () => {
+test('other Auth failures retain their actual diagnostic message', () => {
   assert.deepEqual(
     invitationFailure(new Error('SMTP server unavailable'), 'student'),
     { ok: false, error: 'Unable to send the student invitation: SMTP server unavailable' },

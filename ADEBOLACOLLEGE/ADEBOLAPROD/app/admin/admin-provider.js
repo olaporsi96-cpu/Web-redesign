@@ -5,10 +5,10 @@ import { createContext, useContext, useMemo } from 'react';
 export const ADMIN_PERMISSION_DEFINITIONS = [
   { key: 'view_dashboard', label: 'View dashboard' },
   { key: 'manage_courses', label: 'Manage courses' },
-  { key: 'manage_lessons', label: 'Manage lessons' },
-  { key: 'manage_courses_lessons', label: 'Manage courses and lessons' },
-  { key: 'publish_unpublish_lessons', label: 'Publish or unpublish lessons' },
-  { key: 'manage_course_materials', label: 'Manage course materials' },
+  { key: 'manage_lessons', label: 'Manage course curriculum' },
+  { key: 'manage_courses_lessons', label: 'Manage courses and curriculum' },
+  { key: 'publish_unpublish_lessons', label: 'Publish or unpublish curriculum items' },
+  { key: 'manage_course_materials', label: 'Manage course curriculum files' },
   { key: 'view_students', label: 'View students' },
   { key: 'manage_student_records', label: 'Manage student records' },
   { key: 'view_orders_payments', label: 'View and manage orders and payments' },
@@ -26,6 +26,7 @@ export function AdminProvider({ children, initialProfile }) {
     displayName: initialProfile.display_name,
     email: initialProfile.email,
     role: initialProfile.role,
+    pendingOrderCount: Number(initialProfile.pending_order_count) || 0,
     adminEnabled: initialProfile.admin_enabled === true,
     permissions: initialProfile.role === 'main_admin'
       ? ADMIN_PERMISSION_DEFINITIONS.map(({ key }) => key)

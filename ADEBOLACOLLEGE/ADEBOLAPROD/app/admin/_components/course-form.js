@@ -56,8 +56,9 @@ export default function CourseForm({ course, onSave, onClose, canPublish = true 
           <input required type="number" min="0" step="0.01" value={form.price ?? ''} onChange={(event) => setForm({ ...form, price: event.target.value })} />
         </label>
         <label>
-          Description
-          <textarea rows={4} maxLength={500} value={form.description || ''} onChange={(event) => setForm({ ...form, description: event.target.value })} />
+          Course description (no word limit)
+          <textarea rows={7} value={form.description || ''} onChange={(event) => setForm({ ...form, description: event.target.value })} />
+          <span className="field-hint">Add the complete course overview, learning objectives, outcomes and requirements. No word or character cap is applied by the course form.</span>
         </label>
         {canPublish ? (
           <label>

@@ -25,3 +25,17 @@ test('partial invite persistence is returned as failure and blocks a second subm
   assert.match(studentForm, /response\.rateLimited \|\| response\.invitationCreated/);
   assert.match(subAdminForm, /response\.invitationCreated/);
 });
+
+test('student and Sub-Admin invitation screens do not display TEST-only email warnings', () => {
+  const studentForm = fs.readFileSync(path.join(appRoot, 'students', 'page.js'), 'utf8');
+  const subAdminForm = fs.readFileSync(path.join(appRoot, 'users', 'page.js'), 'utf8');
+
+  for (const source of [studentForm, subAdminForm]) {
+    assert.doesNotMatch(source, /TEST email delivery is limited/i);
+    assert.doesNotMatch(source, /SMTP is disabled/i);
+    assert.doesNotMatch(source, /TEST or production SMTP configuration/i);
+  }
+
+  assert.doesNotMatch(studentActions, /TEST project email provider|TEST deployment/i);
+  assert.doesNotMatch(subAdminActions, /TEST project email provider|TEST deployment/i);
+});

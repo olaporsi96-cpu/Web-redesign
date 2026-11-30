@@ -50,11 +50,11 @@ function StudentForm({ student, onSave, onClose }) {
         <p className="admin-form-note">
           {student
             ? 'Name and student number changes are saved to the student record. The sign-in email cannot be changed here.'
-            : 'A sign-in invitation will be sent to this email address. No student record is created until the invitation and record save succeed.'}
+            : 'A secure sign-in invitation will be sent through the email provider configured for this Supabase project. The student must accept the invitation and set a password before signing in.'}
         </p>
         {!student && (
           <p className="admin-form-note">
-            TEST email delivery is limited to 2 emails per hour and SMTP is disabled. Normal school delivery requires a verified sending domain and configured SMTP provider. A failed send is not treated as an invitation.
+            Check the Supabase Auth email delivery logs if the recipient does not receive the invitation.
           </p>
         )}
         <label>Name<input value={name} onChange={(event) => setName(event.target.value)} maxLength={100} required disabled={rateLimited} /></label>

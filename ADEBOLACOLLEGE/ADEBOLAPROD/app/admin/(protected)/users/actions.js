@@ -202,7 +202,7 @@ export async function setSubAdminArchived(id, archived) {
     return { ok: false, error: 'The Sub-Admin identifier or requested archive state is invalid.' };
   }
   if (!isAccountArchivingEnabled()) {
-    return { ok: false, error: 'Sub-Admin archiving is not enabled. Review and apply the account-archiving migration, then enable SUB_ADMIN_ARCHIVING_ENABLED on the TEST deployment.' };
+    return { ok: false, error: 'Sub-Admin archiving is not enabled. Apply the approved account-archiving migration to this database, then enable SUB_ADMIN_ARCHIVING_ENABLED for this deployment.' };
   }
   try {
     const { supabase } = await getMainAdminClient();
@@ -238,7 +238,7 @@ export async function sendSubAdminAccessEmail(id) {
       return {
         ok: false,
         unavailable: true,
-        error: 'This account has not activated. Supabase Auth does not provide a safe resend operation for an existing invitation through the current app. No email was sent and no account was recreated. Normal resend requires the TEST project email provider to be configured.',
+        error: 'This account has not activated. No new email was sent and no account was recreated. Verify the pending Auth user and email-provider delivery logs before deciding whether another invitation or recovery action is appropriate.',
       };
     }
     if (emailAction !== 'password-recovery' || data.user.email?.toLowerCase() !== profile.email.toLowerCase()) {
