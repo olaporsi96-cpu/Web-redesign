@@ -157,7 +157,7 @@ export async function inviteStudent({ name, studentNumber, email }) {
 
     const authAdmin = getAuthAdminClient();
     const redirectTo = createInvitationRedirect(
-      process.env.NEXT_PUBLIC_SITE_URL,
+      process.env.APP_SITE_URL,
       '/auth/confirm?next=accept-student',
     );
     const { data, error } = await authAdmin.auth.admin.inviteUserByEmail(email.trim(), {
@@ -257,7 +257,7 @@ export async function sendStudentAccessEmail(id) {
     }
 
     const redirectTo = createInvitationRedirect(
-      process.env.NEXT_PUBLIC_SITE_URL,
+      process.env.APP_SITE_URL,
       '/admin/password-recovery?next=student',
     );
     const { error: resetError } = await supabase.auth.resetPasswordForEmail(data.user.email, { redirectTo });
