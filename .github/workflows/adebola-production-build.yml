@@ -4,7 +4,6 @@ on:
   push:
     branches:
       - feature/adebola-github-build
-      - fix/adebola-guest-checkout-session
   workflow_dispatch:
 
 permissions:
