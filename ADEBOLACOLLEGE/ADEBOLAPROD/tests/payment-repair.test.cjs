@@ -117,6 +117,25 @@ test('course cards omit the separate curriculum action and checkout uses the Pay
   assert.match(catalogue, /\{busy \? 'Processing…' : 'Pay'\}/);
 });
 
+test('guest checkout works without an authenticated Supabase session', () => {
+  const catalogue = fs.readFileSync(path.join(
+    root,
+    'components',
+    'learning-catalogue.js',
+  ), 'utf8');
+  const submit = catalogue.match(/async function submit\(event\) \{[\\s\\S]*?\n  \}\n\n  return/)[0];
+  const guestBranch = submit.indexOf("if (checkoutMode === 'guest')");
+  const sessionLookup = submit.indexOf("supabase.auth.getUser()");
+
+  assert.ok(guestBranch >= 0, 'Checkout should retain a dedicated guest path.');
+  assert.ok(sessionLookup > guestBranch, 'Supabase Auth must only be queried after the guest branch returns.');
+  assert.doesNotMatch(submit.slice(0, guestBranch), /auth\.getUser\(\)/);
+  assert.match(catalogue, /error && error\.name !== 'AuthSessionMissingError'/);
+  assert.match(catalogue, /setCheckoutMode\(data\.user \? 'student' : 'guest'\)/);
+  assert.match(submit, /createGuestProofUpload/);
+  assert.match(submit, /submitGuestCourseOrder/);
+});
+
 test('course materials support multiple resources and individual removal', () => {
   const migration = fs.readFileSync(path.join(
     root,
