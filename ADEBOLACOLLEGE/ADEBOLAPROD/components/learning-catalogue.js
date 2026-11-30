@@ -194,9 +194,6 @@ export default function LearningCatalogue({ courses, lessons, paymentSettings })
                 <div className="catalogue-demo-card-top"><span>{course.category}</span><span>Course</span></div>
                 <h3>{course.title}</h3>
                 {course.description && <p>{course.description}</p>}
-                <Link className="btn btn-outline catalogue-open-button" href={`/e-learning/course/${encodeURIComponent(course.id)}`}>
-                  Open course curriculum
-                </Link>
                 <dl>
                   <div><dt>Course price</dt><dd>{formatPrice(course.price)}</dd></div>
                   <div><dt>Available lessons</dt><dd>{courseLessons.length}</dd></div>
@@ -238,7 +235,7 @@ export default function LearningCatalogue({ courses, lessons, paymentSettings })
             {bankIsConfigured ? (
               <>
                 <p>Transfer {formatPrice(courses.find((item) => item.id === selectedCourse)?.price || 0)} to {paymentSettings.bank_name}, account name {paymentSettings.account_name}, account number {paymentSettings.account_number} ({paymentSettings.account_type}). No order grants course access until an Admin verifies the payment and approves it.</p>
-                <form className="admin-form" onSubmit={submit}>
+                <form className="admin-form catalogue-checkout-form" onSubmit={submit}>
               <fieldset className="checkout-mode-options">
                 <legend>Checkout type</legend>
                 <label><input type="radio" name="checkout-mode" value="guest" checked={checkoutMode === 'guest'} onChange={() => setCheckoutMode('guest')} /> Guest checkout</label>
@@ -267,7 +264,7 @@ export default function LearningCatalogue({ courses, lessons, paymentSettings })
                 ? 'Your receipt is uploaded to private storage. An Admin must verify the transfer before a seven-day course-access link is emailed to you.'
                 : 'Payment proof remains private. Access is granted for seven days after Admin approval.'}</p>
               <div className="dialog-actions">
-                <button type="submit" className="admin-button button-primary" disabled={busy || checkoutModeLoading}>{busy ? 'Submitting…' : 'Submit for review'}</button>
+                <button type="submit" className="admin-button button-primary" disabled={busy || checkoutModeLoading}>{busy ? 'Processing…' : 'Pay'}</button>
               </div>
                 </form>
               </>
