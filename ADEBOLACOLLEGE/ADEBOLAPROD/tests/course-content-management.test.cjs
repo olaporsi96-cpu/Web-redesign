@@ -28,10 +28,13 @@ test('Admin course-management actions provide separate video, lesson and course 
   assert.match(catalogueActions, /deleteLessonAction/);
   assert.match(catalogueActions, /deleteCourseAction/);
   assert.match(coursesPage, /Delete course/);
-  assert.match(lessonsPage, /Delete lesson/);
+  assert.match(lessonsPage, /redirect\('\/admin\/courses'\)/);
+  assert.match(coursesPage, /CourseCurriculumManager/);
+  assert.match(coursesPage, /CourseVideoManager/);
   assert.match(materialsPage, /Delete video/);
   assert.match(coursesPage, /result\.warning/);
-  assert.match(lessonsPage, /result\.warning/);
+  assert.match(materialsPage, /sendCourseMaterialLinkAction/);
+  assert.match(materialsPage, /Course Curriculum/);
 });
 
 test('bulk and per-entitlement revocation require an audited reason', () => {
