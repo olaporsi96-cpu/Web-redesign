@@ -141,14 +141,33 @@ export async function saveCourseVideoAction(courseId, path, fileName) {
   }
   try {
     const { supabase } = await getAdminContext('manage_courses');
-    const { data: uploaded, error: downloadError } = await supabase.storage
-      .from('course-videos').download(path);
-    if (downloadError) throw new Error('The uploaded course video could not be verified: ' + downloadError.message);
-    if (!uploaded || uploaded.size < 1 || uploaded.size > 250 * 1024 * 1024) {
-      throw new Error('Course videos must be no larger than 250 MB.');
+    const storageName = path.split('/')[1];
+    const { data: storedFiles, error: listError } = await supabase.storage
+      .from('course-videos').list(courseId, { limit: 1000, search: storageName });
+    if (listError) throw new Error('The uploaded course video could not be verified: ' + listError.message);
+    const storedFile = (storedFiles || []).find((item) => item.name === storageName);
+    const size = Number(storedFile?.metadata?.size);
+    const mimeType = storedFile?.metadata?.mimetype || storedFile?.metadata?.contentType;
+    if (!storedFile || !Number.isFinite(size) || size < 1 || size > 250 * 1024 * 1024
+      || (mimeType && mimeType !== 'video/mp4')) {
+      throw new Error('Course videos must be valid MP4 files no larger than 250 MB.');
     }
-    const signature = new Uint8Array(await uploaded.slice(0, 12).arrayBuffer());
-    if (!isMp4Signature(signature)) throw new Error('The uploaded file does not have a valid MP4 signature.');
+    const { data: signed, error: signError } = await supabase.storage
+      .from('course-videos').createSignedUrl(path, 60);
+    if (signError || !signed?.signedUrl) throw signError || new Error('A temporary verification link could not be created.');
+    const signatureResponse = await fetch(signed.signedUrl, {
+      headers: { Range: 'bytes=0-11' },
+      cache: 'no-store',
+    });
+    const contentRange = signatureResponse.headers.get('content-range') || '';
+    if (signatureResponse.status !== 206 || !contentRange.startsWith('bytes 0-11/')) {
+      await signatureResponse.body?.cancel();
+      throw new Error('The uploaded course video could not be verified without downloading the full file.');
+    }
+    const signature = new Uint8Array(await signatureResponse.arrayBuffer());
+    if (signature.length !== 12 || !isMp4Signature(signature)) {
+      throw new Error('The uploaded file does not have a valid MP4 signature.');
+    }
 
     const { data: previous, error: currentError } = await supabase.from('courses')
       .select('video_path').eq('id', courseId).maybeSingle();
