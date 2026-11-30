@@ -30,12 +30,12 @@ export default function LessonForm({ lesson, courses, onSave, onClose, canPublis
         status: canPublish ? form.status : lesson?.status || 'draft',
       });
       if (!result?.ok) {
-        setError(result?.error || 'The lesson could not be saved.');
+        setError(result?.error || 'The curriculum item could not be saved.');
         return;
       }
       onClose();
     } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : 'The lesson could not be saved.');
+      setError(saveError instanceof Error ? saveError.message : 'The curriculum item could not be saved.');
     } finally {
       setSaving(false);
     }
