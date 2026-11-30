@@ -42,7 +42,7 @@ test('each course can store one private MP4 up to 250 MB and learners receive si
   assert.match(courseVideoManager, /250 MB/);
   assert.match(actions, /saveCourseVideoAction/);
   assert.match(coursePage, /has_course_access/);
-  assert.match(coursePage, /createSignedUrl\(courseResult\.data\.video_path, 300\)/);
+  assert.match(coursePage, /createSignedUrl\(courseResult\.data\.video_path, 3600\)/);
   assert.match(guestCoursePage, /getGuestCourseAccess/);
   assert.match(guestCoursePage, /course-videos/);
 });
