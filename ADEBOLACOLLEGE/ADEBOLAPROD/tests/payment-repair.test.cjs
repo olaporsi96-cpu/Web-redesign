@@ -106,6 +106,17 @@ test('Buy Now remains actionable and missing settings explain checkout availabil
   assert.match(catalogue, /Checkout cannot be completed until all four payment fields are saved/i);
 });
 
+test('course cards omit the separate curriculum action and checkout uses the Pay label', () => {
+  const catalogue = fs.readFileSync(path.join(
+    root,
+    'components',
+    'learning-catalogue.js',
+  ), 'utf8');
+  assert.doesNotMatch(catalogue, /Open course curriculum/);
+  assert.match(catalogue, /className="admin-form catalogue-checkout-form"/);
+  assert.match(catalogue, /\{busy \? 'Processing…' : 'Pay'\}/);
+});
+
 test('course materials support multiple resources and individual removal', () => {
   const migration = fs.readFileSync(path.join(
     root,
