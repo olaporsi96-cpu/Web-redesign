@@ -8,6 +8,7 @@ import invitationRedirect from '../../../../utils/invitation-redirect.cjs';
 import invitationErrors from '../../../../utils/invitation-error.cjs';
 import accountEmailState from '../../../../utils/auth-account-state.cjs';
 import accountArchiving from '../../../../utils/account-archiving.cjs';
+import { resendPendingAccountActivation } from '../../../../utils/pending-invitation-email';
 
 const { isAdminEnabledProfile, isMainAdminProfile } = adminAuthorization;
 const { createInvitationRedirect } = invitationRedirect;
@@ -234,12 +235,18 @@ export async function sendSubAdminAccessEmail(id) {
     const { data, error } = await authAdmin.auth.admin.getUserById(id);
     if (error) throw new Error(`Unable to check the Sub-Admin Auth account: ${error.message}`);
     const emailAction = getAccountEmailAction(data.user);
+    if (data.user.email?.toLowerCase() !== profile.email.toLowerCase()) {
+      return { ok: false, error: 'The Auth account email does not match this Sub-Admin profile. No email was sent.' };
+    }
     if (emailAction === 'pending-invitation' || emailAction === 'unconfirmed') {
-      return {
-        ok: false,
-        unavailable: true,
-        error: 'This account has not activated. No new email was sent and no account was recreated. Verify the pending Auth user and email-provider delivery logs before deciding whether another invitation or recovery action is appropriate.',
-      };
+      return resendPendingAccountActivation({
+        authAdmin,
+        email: data.user.email,
+        displayName: profile.display_name,
+        accountLabel: 'Sub-Admin',
+        expectedUserId: id,
+        next: 'accept-subadmin',
+      });
     }
     if (emailAction !== 'password-recovery' || data.user.email?.toLowerCase() !== profile.email.toLowerCase()) {
       return { ok: false, error: 'The Auth account could not be safely matched to this Sub-Admin profile.' };
