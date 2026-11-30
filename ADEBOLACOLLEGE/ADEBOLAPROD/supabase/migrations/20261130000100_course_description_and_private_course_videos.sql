@@ -1,7 +1,7 @@
 -- Adebola College MAIN / production forward migration.
 -- Preserves existing course, lesson, curriculum, payment, and entitlement records.
 -- Course descriptions are PostgreSQL text with no application-defined character cap.
--- Each course can own one private MP4 video (maximum 250 MiB).
+-- Each course can own one private MP4 video (maximum 250 MB).
 
 begin;
 
@@ -137,7 +137,7 @@ $$;
 
 -- 3. A separate private bucket for each course's protected video.
 insert into storage.buckets(id, name, public, file_size_limit, allowed_mime_types)
-values ('course-videos', 'course-videos', false, 262144000, array['video/mp4'])
+values ('course-videos', 'course-videos', false, 250000000, array['video/mp4'])
 on conflict (id) do nothing;
 
 do $$
@@ -147,7 +147,7 @@ begin
     from storage.buckets
     where id = 'course-videos'
       and public = false
-      and file_size_limit = 262144000
+      and file_size_limit = 250000000
       and allowed_mime_types = array['video/mp4']
   ) then
     raise exception 'The course-videos bucket already exists with incompatible settings. Review it before applying this migration.';
