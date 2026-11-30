@@ -234,7 +234,7 @@ export async function sendStudentAccessEmail(id) {
     const { supabase } = await getAdminClient('manage_student_records');
     const { data: student, error: studentError } = await supabase
       .from('students')
-      .select('profile_id,email,is_active')
+      .select('profile_id,name,email,is_active')
       .eq('id', id)
       .maybeSingle();
     if (studentError) throw new Error(`Unable to retrieve the student account: ${studentError.message}`);
@@ -245,15 +245,28 @@ export async function sendStudentAccessEmail(id) {
     const { data, error } = await authAdmin.auth.admin.getUserById(student.profile_id);
     if (error) throw new Error(`Unable to check the student Auth account: ${error.message}`);
     const emailAction = getAccountEmailAction(data.user);
-    if (emailAction === 'pending-invitation' || emailAction === 'unconfirmed') {
-      return {
-        ok: false,
-        unavailable: true,
-        error: 'This account has not activated. No new email was sent and no account was recreated. Verify the pending Auth user and email-provider delivery logs before deciding whether another invitation or recovery action is appropriate.',
-      };
+    if (data.user.email?.toLowerCase() !== student.email.toLowerCase()) {
+      return { ok: false, error: 'The Auth account email does not match this student record. No email was sent.' };
     }
-    if (emailAction !== 'password-recovery' || data.user.email?.toLowerCase() !== student.email.toLowerCase()) {
-      return { ok: false, error: 'The Auth account could not be safely matched to this student record.' };
+
+    if (emailAction === 'pending-invitation' || emailAction === 'unconfirmed') {
+      const redirectTo = createInvitationRedirect(
+        process.env.APP_SITE_URL,
+        '/auth/confirm?next=accept-student',
+      );
+      const { data: inviteData, error: inviteError } = await authAdmin.auth.admin.inviteUserByEmail(
+        data.user.email,
+        { data: { name: student.name }, redirectTo },
+      );
+      if (inviteError) return invitationFailure(inviteError, 'student');
+      if (inviteData.user?.id !== student.profile_id) {
+        return { ok: false, error: 'Supabase did not confirm that the renewed invitation belongs to this existing student. No account was deleted or recreated.' };
+      }
+      return { ok: true, invitationResent: true };
+    }
+
+    if (emailAction !== 'password-recovery') {
+      return { ok: false, error: 'The student Auth account state could not be safely verified.' };
     }
 
     const redirectTo = createInvitationRedirect(
