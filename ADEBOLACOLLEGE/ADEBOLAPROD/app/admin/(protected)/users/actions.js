@@ -224,7 +224,7 @@ export async function sendSubAdminAccessEmail(id) {
     const { supabase } = await getMainAdminClient();
     const { data: profile, error: profileError } = await supabase
       .from('profiles')
-      .select(profileSelectColumns('email,role'))
+      .select(profileSelectColumns('display_name,email,role'))
       .eq('id', id)
       .maybeSingle();
     if (profileError) throw new Error(`Unable to retrieve the Sub-Admin account: ${profileError.message}`);
