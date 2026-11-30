@@ -31,7 +31,7 @@ test('Admin course-management actions provide separate video, lesson and course 
   assert.match(lessonsPage, /redirect\('\/admin\/courses'\)/);
   assert.match(coursesPage, /CourseCurriculumManager/);
   assert.match(coursesPage, /CourseVideoManager/);
-  assert.match(materialsPage, /Delete video/);
+  assert.match(materialsPage, /setRemoving\(material\)/);
   assert.match(coursesPage, /result\.warning/);
   assert.match(materialsPage, /sendCourseMaterialLinkAction/);
   assert.match(materialsPage, /Course Curriculum/);
