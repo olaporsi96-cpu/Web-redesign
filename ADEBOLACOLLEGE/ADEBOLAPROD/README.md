@@ -78,6 +78,22 @@ The app's `RESEND_API_KEY` and `CONTACT_FROM_EMAIL` variables send application t
 
 A link already sent cannot be changed in place. Once the correct template and SMTP configuration are active, invitees must use a newly issued valid invitation. A previously expired or already-used token remains invalid. Do not delete an existing Auth user or recreate the student/Sub-Admin record merely to retry an email.
 
+## Production release changes in this package
+
+The production build uses `APP_SITE_URL=https://adebolacollege.org` at server runtime. In Namecheap **Setup Node.js App → adebola-production**, set that value and remove the old `NEXT_PUBLIC_SITE_URL` variable. Also keep `SUPABASE_SERVICE_ROLE_KEY`, `RESEND_API_KEY`, and `CONTACT_FROM_EMAIL` server-only. `RESEND_API_KEY` and `CONTACT_FROM_EMAIL` are required for reissuing an activation link to an existing pending Student/Sub-Admin and for payment decision emails.
+
+The package includes the additive SQL migration at `deployment/migrations/20261201000100_course_video_50mb_limit.sql`. Before testing a course video upload in the live app, run this migration once in the **MAIN** Supabase SQL editor. It reduces the private `course-videos` bucket's maximum file size to 50 MiB and checks that the bucket remains private and MP4-only. It does not delete video objects, course metadata, payment records, or entitlements. Do not run it against the staging project.
+
+The uploader and server action both enforce the same 50 MiB limit. If the browser reports that it could not reach Storage and received no HTTP response, the app no longer makes a second cleanup request because it cannot determine whether Supabase received the upload. Check the `course-videos` bucket in MAIN before retrying. A browser/network/CORS issue is not solved by the size-limit migration.
+
+The package also includes:
+- Guest checkout that does not require a Supabase Auth session; signed-in Student checkout still verifies its session.
+- An explicit-click invitation confirmation flow that avoids consuming single-use invitation tokens on page prefetch.
+- A resend path for an existing pending account that issues a fresh magic link for that same account; it does not create or delete Auth users.
+- Buyer email notices after Student approvals and rejected payments; Guest approvals still receive the seven-day course access link.
+- Admissions and curriculum CTAs that lead to the Contact Us form.
+- Ten-course preview with a View all control.
+
 ## Namecheap cPanel staging deployment
 
 The staging application is `https://staging.adebolacollege.org`, with cPanel application root `adebola-staging`, Node.js `22.23.5`, and startup file `server.js`. Next.js 16.4.5 requires Node.js `>=20.9.0`, so the specified host runtime is compatible.
