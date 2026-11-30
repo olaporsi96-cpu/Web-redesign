@@ -566,3 +566,12 @@ html:has(.admin-app-results) { overflow-x: clip; }
   .admin-profile-details dl > div { grid-template-columns: minmax(0, 1fr); gap: 0.15rem; }
   .admin-profile-permissions ul { grid-template-columns: minmax(0, 1fr); }
 }
+
+.course-video-manager { border: 0; box-shadow: none; }
+.course-video-manager .panel-heading { margin-bottom: 1rem; }
+.course-video-manager .material-video-preview { display: block; width: 100%; max-height: 440px; margin: 0.75rem 0 1rem; border-radius: 12px; background: #050b17; }
+.course-curriculum-panel { margin-top: 1.25rem; }
+.course-curriculum-manager .panel-heading { align-items: flex-start; gap: 1rem; }
+.course-curriculum-description { display: block; max-width: 34rem; margin-top: 0.35rem; color: var(--admin-muted); white-space: pre-wrap; overflow-wrap: anywhere; }
+.course-video-dialog { width: min(760px, calc(100% - 2rem)); max-height: min(90vh, 900px); overflow-y: auto; }
+.course-video-dialog > .admin-panel { padding: 1.25rem; }
