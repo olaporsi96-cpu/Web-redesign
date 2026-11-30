@@ -99,6 +99,9 @@ jobs:
 
       - name: Package production application
         run: |
+          set -euo pipefail
+          mkdir -p deployment/migrations
+          cp supabase/migrations/20261201000100_course_video_50mb_limit.sql deployment/migrations/
           tar -czf "$GITHUB_WORKSPACE/adebola-production-build.tar.gz" \
             --exclude=node_modules \
             --exclude=.git \
@@ -112,7 +115,9 @@ jobs:
             --exclude='.env*' \
             .
           test -s "$GITHUB_WORKSPACE/adebola-production-build.tar.gz"
-
+          tar -tzf "$GITHUB_WORKSPACE/adebola-production-build.tar.gz" | grep -q 'deployment/migrations/20261201000100_course_video_50mb_limit.sql'
+          tar -tzf "$GITHUB_WORKSPACE/adebola-production-build.tar.gz" | grep -q '\.next/BUILD_ID'
+          
       - name: Upload production package
         uses: actions/upload-artifact@v4
         with:
