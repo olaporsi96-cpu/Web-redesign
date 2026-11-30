@@ -7,10 +7,10 @@ import supabaseError from '../../../utils/supabase-error.cjs';
 import accountArchiving from '../../../utils/account-archiving.cjs';
 import guestAccess from '../../../utils/guest-access.cjs';
 import courseMaterialValidation from '../../../utils/course-material.cjs';
-import courseVideoValidation from '../../../../utils/course-video.cjs';
+import courseVideoValidation from '../../../utils/course-video.cjs';
 import paymentSettings from '../../../utils/payment-settings.cjs';
 import { sendGuestCourseAccessLink, sendPendingOrderNotification } from '../../../utils/course-email';
-import { sendResendEmail } from '../../../../utils/resend-email';
+import { sendResendEmail } from '../../../utils/resend-email';
 
 const {
   effectiveAdminPermissions,
