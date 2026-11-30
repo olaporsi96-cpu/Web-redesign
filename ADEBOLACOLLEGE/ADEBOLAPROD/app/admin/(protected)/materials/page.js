@@ -259,7 +259,7 @@ export default function MaterialsPage() {
                   label: targets.find((target) => target.courseId === targetCourseId
                     && target.lessonId === (targetLessonId || null))?.label || 'selected course area',
                 }, event)}
-                aria-label="Select private course PDF or video material"
+                aria-label="Select private course curriculum file"
               />
               <label
                 htmlFor="course-material-file-picker"
