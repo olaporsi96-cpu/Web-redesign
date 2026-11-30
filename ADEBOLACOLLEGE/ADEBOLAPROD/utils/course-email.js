@@ -78,8 +78,20 @@ export async function sendGuestCourseAccessLink(email, courseTitle, rawToken) {
   let origin;
   try {
     const parsedUrl = new URL(siteUrl);
-    if (parsedUrl.protocol !== 'https:' && process.env.NODE_ENV === 'production') {
-      return { ok: false, error: 'APP_SITE_URL must use HTTPS in production.' };
+    const isLoopback = ['localhost', '127.0.0.1', '[::1]'].includes(parsedUrl.hostname);
+    if (process.env.NODE_ENV === 'production' && (parsedUrl.protocol !== 'https:' || isLoopback)) {
+      return { ok: false, error: 'APP_SITE_URL must be a public HTTPS website origin in production.' };
+    }
+    if (
+      !['http:', 'https:'].includes(parsedUrl.protocol)
+      || (parsedUrl.protocol !== 'https:' && !isLoopback)
+      || parsedUrl.username
+      || parsedUrl.password
+      || parsedUrl.pathname !== '/'
+      || parsedUrl.search
+      || parsedUrl.hash
+    ) {
+      return { ok: false, error: 'APP_SITE_URL must be a valid website origin.' };
     }
     origin = parsedUrl.origin;
   } catch {
