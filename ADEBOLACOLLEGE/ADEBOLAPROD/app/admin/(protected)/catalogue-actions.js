@@ -9,7 +9,7 @@ import guestAccess from '../../../utils/guest-access.cjs';
 import courseMaterialValidation from '../../../utils/course-material.cjs';
 import courseVideoValidation from '../../../utils/course-video.cjs';
 import paymentSettings from '../../../utils/payment-settings.cjs';
-import { sendGuestCourseAccessLink, sendPendingOrderNotification } from '../../../utils/course-email';
+import { sendGuestCourseAccessLink, sendPendingOrderNotification, sendPaymentStatusEmail } from '../../../utils/course-email';
 import { sendResendEmail } from '../../../utils/resend-email';
 
 const {
@@ -581,25 +581,63 @@ export async function loadPaymentOrders() {
 }
 
 export async function reviewPaymentOrderAction(id, approve, note = '') {
-  let reviewCompleted = false;
   try {
     const { supabase } = await getAdminContext('view_orders_payments');
     const { data: order, error: orderError } = await supabase.from('course_orders')
       .select('profile_id,buyer_email,course_id').eq('id', id).maybeSingle();
     if (orderError) throw orderError;
     if (!order) throw new Error('Payment order was not found.');
+
     const token = approve && !order.profile_id ? guestAccess.createGuestAccessToken() : null;
     const { error } = await supabase.rpc('review_course_order', {
-      target_order_id: id, approve_order: approve, review_note: note || '',
+      target_order_id: id,
+      approve_order: approve,
+      review_note: note || '',
       linked_profile_id: null,
       guest_token_hash: token ? guestAccess.hashGuestAccessToken(token) : null,
     });
     if (error) throw error;
-    reviewCompleted = true;
-    if (!token) return { ok: true };
+
+    const admin = createAdminClient();
+
+    // Guest approvals receive the secure seven-day course link below. For
+    // signed-in students and all rejections, send a separate status message.
+    if (!token) {
+      try {
+        const { data: course, error: courseError } = await admin.from('courses')
+          .select('title').eq('id', order.course_id).maybeSingle();
+        if (courseError || !course) {
+          return { ok: true, emailError: 'The payment decision was saved, but course details could not be loaded for the buyer email.' };
+        }
+
+        let buyerEmail = order.buyer_email || '';
+        if (!buyerEmail && order.profile_id) {
+          const { data: authData, error: authError } = await admin.auth.admin.getUserById(order.profile_id);
+          if (authError) {
+            return { ok: true, emailError: 'The payment decision was saved, but the student email address could not be loaded.' };
+          }
+          buyerEmail = authData?.user?.email || '';
+        }
+        if (!buyerEmail) {
+          return { ok: true, emailError: 'The payment decision was saved, but no buyer email address is available.' };
+        }
+
+        const delivery = await sendPaymentStatusEmail(buyerEmail, course.title, approve, note);
+        if (!delivery.ok) {
+          return { ok: true, emailError: `The payment decision was saved, but the buyer status email failed: ${delivery.error}` };
+        }
+        return { ok: true };
+      } catch (emailFailure) {
+        return {
+          ok: true,
+          emailError: emailFailure instanceof Error
+            ? `The payment decision was saved, but the buyer status email failed: ${emailFailure.message}`
+            : 'The payment decision was saved, but the buyer status email could not be completed.',
+        };
+      }
+    }
 
     try {
-      const admin = createAdminClient();
       const { data: entitlement, error: entitlementError } = await admin.from('course_guest_access')
         .select('id,buyer_email,course_id').eq('order_id', id).maybeSingle();
       if (entitlementError || !entitlement) {
@@ -619,14 +657,16 @@ export async function reviewPaymentOrderAction(id, approve, note = '') {
         ? (statusError ? 'The guest access email was sent, but its delivery status could not be saved.' : '')
         : `${delivery.error}${statusError ? ' Delivery status could not be saved.' : ''}`;
       return emailError ? { ok: true, emailError } : { ok: true };
-    } catch {
-      return { ok: true, emailError: 'The guest entitlement was created, but its access email could not be completed. Retry the link from Orders and Payments.' };
+    } catch (emailFailure) {
+      return {
+        ok: true,
+        emailError: emailFailure instanceof Error
+          ? `The guest entitlement was created, but its access email could not be completed: ${emailFailure.message}`
+          : 'The guest entitlement was created, but its access email could not be completed. Retry the link from Orders and Payments.',
+      };
     }
   } catch (error) {
-    if (reviewCompleted) {
-      return { ok: true, emailError: 'The order was reviewed, but its email notification could not be completed.' };
-    }
-    return failure(error);
+    return failure(error, 'Reviewing the payment order');
   }
 }
 
