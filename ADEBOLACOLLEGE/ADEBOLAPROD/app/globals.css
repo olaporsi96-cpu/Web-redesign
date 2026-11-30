@@ -1964,6 +1964,7 @@ button, input, textarea, select { font: inherit; }
 }
 
 .protected-video-player {
+  color: #ffffff;
   display: block;
   width: 100%;
   max-height: min(74vh, 820px);

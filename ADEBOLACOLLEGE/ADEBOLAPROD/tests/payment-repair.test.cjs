@@ -268,11 +268,13 @@ test('individual material deletion and parent deletion preserve dependency safet
   assert.ok(removeAction.indexOf(".storage.from('course-materials').remove") < removeAction.indexOf("rpc('remove_course_material_record'"));
 });
 
-test('private material delivery keeps student entitlement checks and short signed URLs', () => {
+test('private material delivery keeps student entitlement checks and protected streams', () => {
   const studentLesson = fs.readFileSync(path.join(root, 'app', 'e-learning', '[lessonId]', 'page.js'), 'utf8');
   const studentCourse = fs.readFileSync(path.join(root, 'app', 'e-learning', 'course', '[courseId]', 'page.js'), 'utf8');
   const guestCourse = fs.readFileSync(path.join(root, 'app', 'e-learning', 'guest', '[courseId]', 'page.js'), 'utf8');
   const guestLesson = fs.readFileSync(path.join(root, 'app', 'e-learning', 'guest', '[courseId]', '[lessonId]', 'page.js'), 'utf8');
+  const protectedRoute = fs.readFileSync(path.join(root, 'app', 'api', 'course-content', '[...resource]', 'route.js'), 'utf8');
+  const protectedHelper = fs.readFileSync(path.join(root, 'utils', 'protected-course-content.js'), 'utf8');
   const migration = fs.readFileSync(path.join(
     root,
     'supabase',
@@ -285,8 +287,14 @@ test('private material delivery keeps student entitlement checks and short signe
   assert.match(guestCourse, /getGuestCourseAccess\(courseId\)/);
   assert.match(guestLesson, /getGuestCourseAccess\(courseId\)/);
   for (const source of [studentLesson, studentCourse, guestCourse, guestLesson]) {
-    assert.match(source, /createSignedUrl\([\s\S]*?, 300\)/);
+    assert.match(source, /CourseMaterialViewer/);
+    assert.doesNotMatch(source, /createSignedUrl/);
   }
+  assert.match(protectedRoute, /getCourseContentAuthorization\(material\.course_id\)/);
+  assert.match(protectedHelper, /rpc\('has_course_access'/);
+  assert.match(protectedHelper, /getGuestCourseAccess/);
+  assert.match(protectedHelper, /Range/);
+  assert.match(protectedHelper, /no-store/);
   assert.match(migration, /public = false/);
   assert.match(migration, /public\.has_course_access\(cm\.course_id\)/);
   assert.match(migration, /public\.has_admin_permission\('manage_course_materials'\)/);

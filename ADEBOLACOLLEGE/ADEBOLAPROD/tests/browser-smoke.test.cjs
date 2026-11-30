@@ -554,11 +554,12 @@ browserTest('public navigation, dropdowns, mobile menu, homepage logo, and Admis
   for (const paper of papers) {
     assert.match(paper.href, /^\/admissions\/sample-paper\//, paper.title + ' should open the view-only reader, not a raw PDF link.');
     await navigate(paper.href);
-    const viewer = await evaluate(`() => ({
+    const viewer = await evaluate(`(() => ({
       heading: document.querySelector('h1')?.innerText.trim() || '',
       frame: document.querySelector('.protected-pdf-frame')?.getAttribute('src') || '',
       downloadLinks: document.querySelectorAll('a[download], a[href$=".pdf"]').length,
-    })()`);
+    }))()`);
+    assert.ok(viewer.frame, paper.title + ' reader rendered no PDF frame. Page heading: ' + viewer.heading);
     assert.ok(viewer.frame.includes('/api/course-content/sample/'), paper.title + ' should render through the application PDF route.');
     assert.equal(viewer.downloadLinks, 0, paper.title + ' viewer should not expose a download link.');
     const pdfResponse = await fetch(new URL(viewer.frame, baseUrl), { signal: AbortSignal.timeout(10000) });
