@@ -64,6 +64,7 @@ export default function CoursesPage() {
     if (result.ok) {
       await refresh();
       setToast(course.id ? 'Course changes saved.' : 'Course added.');
+      if (!course.id && result.id) setVideoCourseId(result.id);
     }
     return result;
   }
@@ -82,7 +83,7 @@ export default function CoursesPage() {
   return (
     <>
       <div className="page-heading-row">
-        <PageHeading title="Courses" description="Create courses, set their actual prices, and manage publication." />
+        <PageHeading title="Courses" description="Create courses, write the full course description, manage curriculum, and add a private video for each course." />
         <button type="button" className="admin-button button-primary" onClick={() => setEditing({ isNew: true })}>＋ Add course</button>
       </div>
       <section className="admin-panel">
