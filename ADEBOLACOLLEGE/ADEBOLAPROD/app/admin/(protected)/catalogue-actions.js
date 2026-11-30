@@ -21,7 +21,7 @@ const {
 const { formatSupabaseError } = supabaseError;
 const { profileSelectColumns } = accountArchiving;
 const { MAX_COURSE_MATERIAL_BYTES, matchesCourseMaterialSignature } = courseMaterialValidation;
-const { isMp4Signature } = courseVideoValidation;
+const { MAX_COURSE_VIDEO_BYTES, isMp4Signature } = courseVideoValidation;
 const { buildPaymentSettingsRpcArgs } = paymentSettings;
 
 const PERMISSIONS = [
@@ -148,9 +148,9 @@ export async function saveCourseVideoAction(courseId, path, fileName) {
     const storedFile = (storedFiles || []).find((item) => item.name === storageName);
     const size = Number(storedFile?.metadata?.size);
     const mimeType = storedFile?.metadata?.mimetype || storedFile?.metadata?.contentType;
-    if (!storedFile || !Number.isFinite(size) || size < 1 || size > 250 * 1000 * 1000
+    if (!storedFile || !Number.isFinite(size) || size < 1 || size > MAX_COURSE_VIDEO_BYTES
       || (mimeType && mimeType !== 'video/mp4')) {
-      throw new Error('Course videos must be valid MP4 files no larger than 250 MB.');
+      throw new Error('Course videos must be valid MP4 files no larger than 50 MB.');
     }
     const { data: signed, error: signError } = await supabase.storage
       .from('course-videos').createSignedUrl(path, 60);
