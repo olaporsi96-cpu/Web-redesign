@@ -118,6 +118,12 @@ export function AdminShell({ children }) {
 
     const markActivity = () => {
       const now = Date.now();
+      const previous = Number(window.localStorage.getItem(ADMIN_ACTIVITY_STORAGE_KEY));
+      if (Number.isFinite(previous) && previous > 0
+        && now - previous >= ADMIN_INACTIVITY_TIMEOUT_MS) {
+        void signOutForInactivity();
+        return;
+      }
       if (now - lastActivityWrite.current < 1000) return;
       lastActivityWrite.current = now;
       window.localStorage.setItem(ADMIN_ACTIVITY_STORAGE_KEY, String(now));
@@ -133,11 +139,14 @@ export function AdminShell({ children }) {
       if (event.key === ADMIN_ACTIVITY_STORAGE_KEY) scheduleFromLastActivity();
     };
     window.addEventListener('storage', onStorage);
+    const onVisibilityChange = () => { if (document.visibilityState === 'visible') scheduleFromLastActivity(); };
+    document.addEventListener('visibilitychange', onVisibilityChange);
 
     return () => {
       clearTimer();
       activityEvents.forEach((eventName) => window.removeEventListener(eventName, markActivity));
       window.removeEventListener('storage', onStorage);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
     };
   }, [pathname]);
 
