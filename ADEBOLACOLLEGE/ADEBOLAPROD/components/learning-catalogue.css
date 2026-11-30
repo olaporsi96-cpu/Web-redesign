@@ -90,3 +90,54 @@
 .catalogue-open-button:disabled { opacity: 1; cursor: not-allowed; }
 .lesson-private-pdf, .lesson-private-video { width: 100%; min-height: min(75vh, 800px); border: 0; background: #fff; }
 .lesson-private-video { min-height: 0; max-height: 75vh; }
+
+/* Client checkout refinement: keep each bank-transfer field on its own row. */
+.catalogue-order-dialog .catalogue-checkout-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  width: 100%;
+}
+
+.catalogue-order-dialog .catalogue-checkout-form > label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.45rem;
+  width: 100%;
+  min-width: 0;
+}
+
+.catalogue-order-dialog .catalogue-checkout-form > label > input {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.catalogue-order-dialog .catalogue-checkout-form .checkout-mode-options {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.65rem;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.catalogue-order-dialog .catalogue-checkout-form .checkout-mode-options label {
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+.catalogue-order-dialog .catalogue-checkout-form .dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  width: 100%;
+}
+
+@media (max-width: 600px) {
+  .catalogue-order-dialog .catalogue-checkout-form > label > input {
+    font-size: 16px;
+  }
+}
+
