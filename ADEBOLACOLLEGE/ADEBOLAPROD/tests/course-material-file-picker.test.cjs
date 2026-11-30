@@ -8,10 +8,11 @@ const materialsPage = fs.readFileSync(path.join(root, 'app', 'admin', '(protecte
 const adminStyles = fs.readFileSync(path.join(root, 'app', 'admin', 'admin.css'), 'utf8');
 const admissionsPage = fs.readFileSync(path.join(root, 'app', 'admissions', 'page.js'), 'utf8');
 
-test('Course Materials uses an explicitly associated keyboard-accessible file picker', () => {
+test('Course Curriculum uses an explicitly associated keyboard-accessible file picker', () => {
   assert.match(materialsPage, /id="course-material-file-picker"[\s\S]*className="file-picker-input"[\s\S]*type="file"/);
   assert.match(materialsPage, /htmlFor="course-material-file-picker"[\s\S]*className="text-button file-action-label"/);
   assert.match(adminStyles, /\.file-picker-input:focus-visible \+ \.file-action-label/);
+  assert.match(materialsPage, /aria-label="Select private course curriculum file"/);
   assert.match(materialsPage, /accept="application\/pdf,video\/mp4,\.pdf,\.mp4"/);
   assert.match(materialsPage, /Whole course \(not assigned to a lesson\)/);
   assert.match(materialsPage, /Replace \{material\.mime_type === 'video\/mp4' \? 'video' : 'PDF'\}/);
