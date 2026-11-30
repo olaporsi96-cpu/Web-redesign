@@ -108,7 +108,7 @@ export default function CourseVideoManager({ course, onSaved, onClose }) {
               reject(new Error(detail));
             }
           };
-          xhr.onerror = () => reject(new Error('The video upload could not reach Supabase Storage. No response was received, so the app could not confirm whether the object was stored. Check the Storage bucket before retrying.'))
+          xhr.onerror = () => reject(new Error('The video upload could not reach Supabase Storage. No response was received, so the app could not confirm whether the object was stored. Check the Storage bucket before retrying.'));
           xhr.send(file);
         } catch (uploadError) {
           reject(uploadError);
