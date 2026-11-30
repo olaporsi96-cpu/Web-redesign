@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/adebola-github-build
+      - fix/adebola-course-checkout-ui
   workflow_dispatch:
 
 permissions:
