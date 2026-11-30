@@ -37,6 +37,47 @@ Use `.env.example` as a names-and-placeholders reference. `APP_SITE_URL` is read
 
 `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` are embedded in client bundles at build time; build a staging package with the approved TEST project values. Keep `SUPABASE_SERVICE_ROLE_KEY` and `RESEND_API_KEY` server-only and configure them in the runtime environment, not the browser bundle or deployment archive. Application transaction email uses Resend and requires all three Resend-related variables above. Configure Supabase Auth email separately in the TEST project's Authentication SMTP settings (or an officially supported Send Email Hook); setting `RESEND_API_KEY` does not configure Auth invitations, confirmations, or password recovery. Use a verified sender, correct staging redirect allow-list, and inspect both Supabase Auth and Resend delivery logs. Email delivery and allowed origins have not been verified end to end.
 
+## Production Supabase Auth email and invitation configuration
+
+Student and Sub-Admin invitation URLs are now generated from the server-only `APP_SITE_URL` value. For the production cPanel Node.js application, set:
+
+```text
+APP_SITE_URL=https://adebolacollege.org
+```
+
+Remove the old `NEXT_PUBLIC_SITE_URL` setting from the production Node.js app. Save the environment changes and restart Passenger. Do not expose `SUPABASE_SERVICE_ROLE_KEY` to the browser.
+
+In the MAIN Supabase project (`wgixuojzjznktfbqelza`), configure **Authentication → URL Configuration**:
+
+- Site URL: `https://adebolacollege.org`
+- Redirect URL allow-list: include `https://adebolacollege.org/**` (or the exact required paths, including `/auth/confirm` and `/auth/accept-invite`).
+- Do not allow localhost as a production redirect.
+
+For the separate TEST/staging project, use `https://staging.adebolacollege.org` as the Site URL and allow-list that staging origin. Do not add the TEST project URL to the production application.
+
+### Invite User email template
+
+The invitation confirmation page deliberately does not exchange a token when it loads. It waits until the invitee clicks **Accept invitation and continue**. This prevents email link scanners from consuming the one-time Supabase invite token before the person opens the email.
+
+In **Authentication → Email Templates → Invite user**, replace the default `{{ .ConfirmationURL }}` link with this template link:
+
+```html
+<h2>You've been invited to Adebola College</h2>
+<p>An administrator has invited you to activate your Adebola College account.</p>
+<p><a href="{{ .RedirectTo }}&amp;token_hash={{ .TokenHash }}&amp;type=invite">Accept invitation</a></p>
+<p>Open this link yourself to review and accept the invitation. If it has expired, ask the College administrator to check the pending account.</p>
+```
+
+`{{ .RedirectTo }}` already contains the appropriate `next=accept-student` or `next=accept-subadmin` value created by the server action. Keep the Invite User template using the supplied token hash; do not use the default Supabase `ConfirmationURL` for this two-step screen. The redirect origin must be in the Supabase allow-list. Turn off email click-tracking/link rewriting for Auth emails.
+
+### Auth email delivery (Gmail recipients)
+
+A Gmail address is a valid invite recipient. It is not the sender configuration. Supabase's built-in Auth mailer is for testing only: it restricts delivery to organization team-authorized addresses and currently has a low project-wide send limit. For real student and Sub-Admin Gmail recipients, configure a **custom SMTP provider** in the MAIN Supabase project's Authentication settings. Use a provider such as Resend SMTP, Brevo, Postmark, SendGrid, or Amazon SES, and verify the sending domain's SPF/DKIM records (and DMARC where available). Use a verified sender on the College's domain.
+
+The app's `RESEND_API_KEY` and `CONTACT_FROM_EMAIL` variables send application transaction messages; they do not configure Supabase Auth invitation, confirmation, or recovery delivery. After enabling custom SMTP, inspect **Authentication → Logs** and the SMTP provider's delivery/bounce logs when a Gmail recipient reports no email. Do not disable email confirmation to work around a delivery issue.
+
+A link already sent cannot be changed in place. Once the correct template and SMTP configuration are active, invitees must use a newly issued valid invitation. A previously expired or already-used token remains invalid. Do not delete an existing Auth user or recreate the student/Sub-Admin record merely to retry an email.
+
 ## Namecheap cPanel staging deployment
 
 The staging application is `https://staging.adebolacollege.org`, with cPanel application root `adebola-staging`, Node.js `22.23.5`, and startup file `server.js`. Next.js 16.4.5 requires Node.js `>=20.9.0`, so the specified host runtime is compatible.
