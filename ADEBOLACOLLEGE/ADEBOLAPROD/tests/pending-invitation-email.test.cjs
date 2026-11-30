@@ -9,7 +9,7 @@ test('pending-account recovery generates a magic link for the existing Auth user
   const helper = fs.readFileSync(path.join(root, 'utils', 'pending-invitation-email.js'), 'utf8');
   assert.match(helper, /authAdmin\.auth\.admin\.generateLink/);
   assert.match(helper, /type:\s*'magiclink'/);
-  assert.match(helper, /data\?\.user\?\.id !== expectedUserId/);
+  assert.match(helper, /data\.user\.id !== expectedUserId/);
   assert.match(helper, /data\?\.properties\?\.hashed_token/);
   assert.match(helper, /APP_SITE_URL/);
   assert.match(helper, /sendResendEmail/);
