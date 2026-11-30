@@ -73,6 +73,7 @@ export default function CourseVideoManager({ course, onSaved, onClose }) {
       const safeName = file.name.replace(/[^A-Za-z0-9._-]/g, '_').slice(-150);
       const uniqueName = crypto.randomUUID() + '-' + safeName;
       const path = buildCourseVideoPath(course.id, uniqueName);
+      uploadedPath = path;
       const supabase = createClient();
 
       await new Promise(async (resolve, reject) => {
@@ -109,7 +110,6 @@ export default function CourseVideoManager({ course, onSaved, onClose }) {
           reject(uploadError);
         }
       });
-      uploadedPath = path;
       const saved = await saveCourseVideoAction(course.id, path, file.name);
       if (!saved.ok) throw new Error(saved.error);
       uploadedPath = '';
