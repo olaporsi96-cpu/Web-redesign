@@ -14,7 +14,7 @@ test('Course Curriculum uses an explicitly associated keyboard-accessible file p
   assert.match(adminStyles, /\.file-picker-input:focus-visible \+ \.file-action-label/);
   assert.match(materialsPage, /aria-label="Select private course curriculum file"/);
   assert.match(materialsPage, /accept="application\/pdf,video\/mp4,\.pdf,\.mp4"/);
-  assert.match(materialsPage, /Whole course \(not assigned to a lesson\)/);
+  assert.match(materialsPage, /Course overview \\(not assigned to a curriculum item\\)/);
   assert.match(materialsPage, /Replace \{material\.mime_type === 'video\/mp4' \? 'video' : 'PDF'\}/);
   assert.match(materialsPage, /className="material-document-preview" src=\{selected\.previewUrl\}/);
   assert.match(materialsPage, /className="material-video-preview" controls preload="metadata" src=\{selected\.previewUrl\}/);
