@@ -148,7 +148,7 @@ export async function saveCourseVideoAction(courseId, path, fileName) {
     const storedFile = (storedFiles || []).find((item) => item.name === storageName);
     const size = Number(storedFile?.metadata?.size);
     const mimeType = storedFile?.metadata?.mimetype || storedFile?.metadata?.contentType;
-    if (!storedFile || !Number.isFinite(size) || size < 1 || size > 250 * 1024 * 1024
+    if (!storedFile || !Number.isFinite(size) || size < 1 || size > 250 * 1000 * 1000
       || (mimeType && mimeType !== 'video/mp4')) {
       throw new Error('Course videos must be valid MP4 files no larger than 250 MB.');
     }
