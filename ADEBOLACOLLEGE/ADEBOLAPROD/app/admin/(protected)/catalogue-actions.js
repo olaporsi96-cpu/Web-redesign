@@ -472,47 +472,51 @@ export async function sendCourseMaterialLinkAction(materialId, recipientEmail) {
   try {
     const { supabase } = await getAdminContext('manage_course_materials');
     const { data: material, error: materialError } = await supabase.from('course_materials')
-      .select('course_id,lesson_id,storage_path,file_name,mime_type')
+      .select('course_id,file_name')
       .eq('id', materialId).maybeSingle();
     if (materialError) throw materialError;
     if (!material) throw new Error('The selected curriculum file no longer exists.');
 
-    const [{ data: course, error: courseError }, signed] = await Promise.all([
-      supabase.from('courses').select('title').eq('id', material.course_id).maybeSingle(),
-      supabase.storage.from('course-materials').createSignedUrl(material.storage_path, 24 * 60 * 60),
-    ]);
+    const { data: course, error: courseError } = await supabase.from('courses')
+      .select('title').eq('id', material.course_id).maybeSingle();
     if (courseError) throw courseError;
     if (!course) throw new Error('The course for this curriculum file could not be found.');
-    if (signed.error || !signed.data?.signedUrl) throw signed.error || new Error('Storage did not return a share link.');
 
-    const link = signed.data.signedUrl;
-    const subject = 'Adebola College course curriculum: ' + course.title;
+    const siteUrl = process.env.NEXT_PUBLIC_SITE_URL;
+    if (!siteUrl) throw new Error('Email delivery requires NEXT_PUBLIC_SITE_URL to be configured.');
+    const baseUrl = new URL(siteUrl);
+    if (process.env.NODE_ENV === 'production' && baseUrl.protocol !== 'https:') {
+      throw new Error('NEXT_PUBLIC_SITE_URL must use HTTPS in production.');
+    }
+    const viewerUrl = new URL('/e-learning/material/' + encodeURIComponent(materialId), baseUrl.origin);
+    const accessNote = 'This protected viewer does not grant course access. The recipient must sign in or use a current guest course-access link for this course. The viewer stops working when course access expires or is revoked.';
     const text = [
       'A course curriculum resource has been shared with you by Adebola College.',
       'Course: ' + course.title,
       'File: ' + material.file_name,
-      'This private link expires in 24 hours. Do not forward it to anyone else.',
+      accessNote,
       '',
-      link,
+      viewerUrl.toString(),
     ].join('\n');
     const safe = (value) => String(value).replace(/[&<>"']/g, (character) => ({
       '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
     })[character]);
     const result = await sendResendEmail({
       to: recipientEmail.trim(),
-      subject,
+      subject: 'Adebola College course curriculum: ' + course.title,
       text,
       html: '<p>A course curriculum resource has been shared with you by Adebola College.</p>'
         + '<p><strong>Course:</strong> ' + safe(course.title) + '<br><strong>File:</strong> ' + safe(material.file_name) + '</p>'
-        + '<p><a href="' + safe(link) + '">Open curriculum file</a></p>'
-        + '<p>This private link expires in 24 hours. Do not forward it to anyone else.</p>',
+        + '<p><a href="' + safe(viewerUrl.toString()) + '">Open protected curriculum viewer</a></p>'
+        + '<p>' + safe(accessNote) + '</p>',
     });
     if (!result.ok) throw new Error(result.error);
     return { ok: true };
   } catch (error) {
-    return failure(error, 'Sending the curriculum link');
+    return failure(error, 'Sending the protected curriculum viewer link');
   }
 }
+
 
 export async function loadPaymentOrders() {
   try {

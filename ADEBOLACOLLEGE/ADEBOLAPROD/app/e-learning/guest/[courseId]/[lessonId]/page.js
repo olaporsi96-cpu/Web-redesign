@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { getGuestCourseAccess } from '../../../../../utils/guest-course-access';
+import { maskViewerIdentity } from '../../../../../utils/protected-course-content';
 import CourseMaterialViewer from '../../../../../components/course-material-viewer';
 
 export const dynamic = 'force-dynamic';
@@ -29,23 +30,9 @@ export default async function GuestLessonPage({ params }) {
     .eq('course_id', courseId).eq('lesson_id', lessonId).order('file_name');
   if (materialError) return <GuestLessonMessage title="Lesson temporarily unavailable" />;
 
-  let materials;
-  try {
-    materials = await Promise.all((lessonMaterials || []).map(async (material) => {
-      const { data, error } = await access.admin.storage.from('course-materials')
-        .createSignedUrl(material.storage_path, 300);
-      if (error) throw error;
-      return { ...material, signedUrl: data.signedUrl };
-    }));
-  } catch {
-    return <GuestLessonMessage title="Lesson temporarily unavailable" />;
-  }
-
   return (
     <section className="container lesson-viewer-page">
-      <Link className="lesson-viewer-back" href={`/e-learning/guest/${encodeURIComponent(courseId)}`}>
-        ← Back to course
-      </Link>
+      <Link className="lesson-viewer-back" href={'/e-learning/guest/' + encodeURIComponent(courseId)}>← Back to course</Link>
       <article className="lesson-viewer-card">
         <header className="lesson-viewer-heading">
           <span>{courseResult.data.category}</span>
@@ -59,11 +46,12 @@ export default async function GuestLessonPage({ params }) {
         </header>
         <div className="lesson-viewer-content">
           <CourseMaterialViewer
-            materials={materials}
+            materials={lessonMaterials || []}
+            viewerLabel={maskViewerIdentity(access.entitlement.buyer_email)}
             emptyMessage="No private files have been attached to this lesson yet."
           />
         </div>
-        <p className="lesson-protection-note">Private, short-lived links reduce casual copying, but cannot prevent external screen recording.</p>
+        <p className="lesson-protection-note">Materials are streamed through a protected viewer and remain subject to your guest access expiry and revocation.</p>
       </article>
     </section>
   );

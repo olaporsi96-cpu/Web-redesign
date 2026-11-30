@@ -118,21 +118,19 @@ export default function AdmissionsPage() {
               <span className="eyebrow">Sample entrance examinations</span>
               <h2>Review the sample papers.</h2>
             </div>
-            <p>Prospective students are recommended to review the sample entrance examination papers.</p>
+            <p>Prospective students can review the sample entrance examination papers in the College's view-only reader.</p>
           </div>
           <div className="paper-grid">
             {entrancePapers.map((paper) => (
-              <a
+              <Link
                 className="paper-card"
-                href={`/downloads/admissions/${paper.file}`}
+                href={`/admissions/sample-paper/${encodeURIComponent(paper.file)}`}
                 key={paper.file}
-                target="_blank"
-                rel="noreferrer"
               >
                 <span className="paper-icon" aria-hidden="true">PDF</span>
                 <span className="paper-card-title">{paper.title}</span>
-                <span className="paper-card-action">Open sample paper <span aria-hidden="true">↗</span></span>
-              </a>
+                <span className="paper-card-action">View sample paper <span aria-hidden="true">↗</span></span>
+              </Link>
             ))}
           </div>
           <p className="content-note">

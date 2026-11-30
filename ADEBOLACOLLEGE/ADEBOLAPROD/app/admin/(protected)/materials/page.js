@@ -190,7 +190,7 @@ export default function MaterialsPage() {
     try {
       const result = await sendCourseMaterialLinkAction(sharingMaterial.id, shareEmail);
       if (!result.ok) throw new Error(result.error);
-      setToast('Private curriculum link sent to ' + shareEmail.trim() + '. The link expires after 24 hours.');
+      setToast('Private curriculum link sent to ' + shareEmail.trim() + '. The recipient must have active course access to open the protected viewer.');
       setSharingMaterial(null);
       setShareEmail('');
     } catch (shareError) {
@@ -217,10 +217,10 @@ export default function MaterialsPage() {
 
   return (
     <>
-      <PageHeading title="Course Curriculum" description="Manage course PDFs and supporting resources. Attach files to a course or a curriculum item, preview them, or email a secure link." />
+      <PageHeading title="Course Curriculum" description="Manage course PDFs and supporting resources. Learners use an access-checked view-only viewer; emailed links do not grant course access." />
       {error && <p className="field-error" role="alert">{error}</p>}
       <section className="admin-panel">
-        <div className="panel-heading"><div><h2>Course curriculum resources</h2><p>Files are private. Learners with course access can view them; emailed links expire after 24 hours.</p></div></div>
+        <div className="panel-heading"><div><h2>Course curriculum resources</h2><p>Files are private. Learners with active course access can view them; emailed viewer links require the recipient's own course entitlement.</p></div></div>
         {loading ? <p className="admin-empty-inline" role="status">Loading course curriculum…</p> : loadError ? (
           <RetryState message={loadError} onRetry={refresh} loading={loading} />
         ) : courses.length ? (
@@ -331,7 +331,7 @@ export default function MaterialsPage() {
       >
         <form className="admin-form" onSubmit={sendMaterialLink}>
           <p className="admin-form-note">
-            Send a private link to “{sharingMaterial.file_name}”. The recipient can open the file for 24 hours. Treat the link as private.
+            Send a protected viewer link for “{sharingMaterial.file_name}”. The recipient must sign in or use an active guest course-access link for this course.
           </p>
           <label>Recipient email
             <input type="email" value={shareEmail} onChange={(event) => setShareEmail(event.target.value)} maxLength={254} required disabled={sharing} />

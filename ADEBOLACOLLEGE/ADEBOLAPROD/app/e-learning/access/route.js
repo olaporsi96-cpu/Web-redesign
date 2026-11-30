@@ -35,7 +35,7 @@ export async function GET(request) {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
       sameSite: 'lax',
-      path: '/e-learning/guest',
+      path: '/',
       expires: new Date(entitlement.expires_at),
       maxAge: 7 * 24 * 60 * 60,
     });

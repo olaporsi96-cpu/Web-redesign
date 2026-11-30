@@ -1,3 +1,5 @@
+import ProtectedVideoPlayer from './protected-video-player';
+
 export default function EducationalVideo({ src }) {
   return (
     <section className="section educational-video-section" aria-labelledby="educational-video-title">
@@ -7,10 +9,10 @@ export default function EducationalVideo({ src }) {
           <h2 id="educational-video-title">A resource for curious learners</h2>
         </div>
         {src ? (
-          <video className="educational-video-player" controls preload="metadata">
-            <source src={src} type="video/mp4" />
-            Your browser does not support video playback.
-          </video>
+          <>
+            <ProtectedVideoPlayer src={src} viewerLabel="Public E-Learning visitor" />
+            <p className="lesson-protection-note">View-only playback. Please do not copy or redistribute College materials.</p>
+          </>
         ) : (
           <div className="educational-video-placeholder" role="status">
             <span className="educational-video-placeholder-icon" aria-hidden="true">▶</span>

@@ -40,7 +40,7 @@ export default async function ELearningPage() {
   const { data: featureVideo } = featureVideoResponse;
   const catalogueError = coursesError || lessonsError || paymentSettingsError;
   const featureVideoUrl = featureVideo?.published && featureVideo.video_path
-    ? supabase.storage.from('elearning-public-media').getPublicUrl(featureVideo.video_path).data.publicUrl
+    ? '/api/course-content/featured'
     : '';
 
   return (

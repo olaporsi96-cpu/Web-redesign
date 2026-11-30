@@ -547,18 +547,30 @@ browserTest('public navigation, dropdowns, mobile menu, homepage logo, and Admis
   assert.ok(admissions.faqLinks > 0, 'Admissions FAQ navigation should be available.');
   const papers = await evaluate(`(() => [...document.querySelectorAll('.paper-card')].map(link => ({
     title: link.querySelector('.paper-card-title')?.innerText.trim() || '',
-    href: link.href,
+    href: link.getAttribute('href') || '',
   })))()`);
-  assert.equal(papers.length, 4, 'Admissions should list all four sample-paper downloads.');
+  assert.equal(papers.length, 4, 'Admissions should list all four sample-paper viewers.');
   const paperResults = [];
   for (const paper of papers) {
-    const response = await fetch(paper.href, { signal: AbortSignal.timeout(10000) });
-    const bytes = Buffer.from(await response.arrayBuffer());
-    assert.equal(response.status, 200, `${paper.title} download should return HTTP 200.`);
-    assert.equal(response.headers.get('content-type')?.split(';')[0], 'application/pdf', `${paper.title} should be a PDF.`);
-    assert.equal(bytes.subarray(0, 4).toString('ascii'), '%PDF', `${paper.title} should have a PDF signature.`);
-    paperResults.push({ title: paper.title, status: response.status, bytes: bytes.length });
+    assert.match(paper.href, /^\/admissions\/sample-paper\//, paper.title + ' should open the view-only reader, not a raw PDF link.');
+    await navigate(paper.href);
+    const viewer = await evaluate(`() => ({
+      heading: document.querySelector('h1')?.innerText.trim() || '',
+      frame: document.querySelector('.protected-pdf-frame')?.getAttribute('src') || '',
+      downloadLinks: document.querySelectorAll('a[download], a[href$=".pdf"]').length,
+    })()`);
+    assert.ok(viewer.frame.includes('/api/course-content/sample/'), paper.title + ' should render through the application PDF route.');
+    assert.equal(viewer.downloadLinks, 0, paper.title + ' viewer should not expose a download link.');
+    const pdfResponse = await fetch(new URL(viewer.frame, baseUrl), { signal: AbortSignal.timeout(10000) });
+    const bytes = Buffer.from(await pdfResponse.arrayBuffer());
+    assert.equal(pdfResponse.status, 200, paper.title + ' viewer should serve its PDF.');
+    assert.equal(pdfResponse.headers.get('content-type')?.split(';')[0], 'application/pdf');
+    assert.match(pdfResponse.headers.get('content-disposition') || '', /^inline;/i);
+    assert.match(pdfResponse.headers.get('cache-control') || '', /no-store/i);
+    assert.equal(bytes.subarray(0, 4).toString('ascii'), '%PDF');
+    paperResults.push({ title: paper.title, status: pdfResponse.status, bytes: bytes.length, viewer: paper.href });
   }
+  await navigate('/admissions');
   await saveScreenshot('admissions-navigation-light');
   record('public navigation, theme toggle, and Admissions anchors', {
     navigation,

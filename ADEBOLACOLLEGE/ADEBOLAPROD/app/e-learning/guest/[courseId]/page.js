@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import { getGuestCourseAccess } from '../../../../utils/guest-course-access';
+import { maskViewerIdentity } from '../../../../utils/protected-course-content';
 import CourseMaterialViewer from '../../../../components/course-material-viewer';
+import ProtectedVideoPlayer from '../../../../components/protected-video-player';
 
 export const dynamic = 'force-dynamic';
 
@@ -25,24 +27,12 @@ export default async function GuestCoursePage({ params }) {
   if (courseResult.error || lessonsResult.error || materialsResult.error || !courseResult.data) {
     return <GuestAccessMessage title="Course temporarily unavailable" />;
   }
-  let materials;
-  let videoUrl = '';
-  try {
-    materials = await Promise.all((materialsResult.data || []).map(async (material) => {
-      const { data, error } = await access.admin.storage.from('course-materials')
-        .createSignedUrl(material.storage_path, 300);
-      if (error) throw error;
-      return { ...material, signedUrl: data.signedUrl };
-    }));
-    if (courseResult.data.video_path) {
-      const { data, error } = await access.admin.storage.from('course-videos')
-        .createSignedUrl(courseResult.data.video_path, 3600);
-      if (error) throw error;
-      videoUrl = data.signedUrl;
-    }
-  } catch {
-    return <GuestAccessMessage title="Course temporarily unavailable" />;
-  }
+
+  const materials = materialsResult.data || [];
+  const videoUrl = courseResult.data.video_path
+    ? '/api/course-content/course/' + encodeURIComponent(courseId) + '/video'
+    : '';
+  const viewerLabel = maskViewerIdentity(access.entitlement.buyer_email);
 
   return (
     <section className="container lesson-viewer-page">
@@ -54,10 +44,16 @@ export default async function GuestCoursePage({ params }) {
           {courseResult.data.description && <p>{courseResult.data.description}</p>}
           <p>Guest course access expires {new Date(access.entitlement.expires_at).toLocaleString()}.</p>
         </header>
-        {videoUrl && <section className="course-video-section"><h2>Course video</h2><video className="course-private-video" controls preload="metadata" src={videoUrl}>Your browser does not support video playback.</video><p className="lesson-protection-note">This private video link is temporary and requires active guest course access.</p></section>}
+        {videoUrl && (
+          <section className="course-video-section">
+            <h2>Course video</h2>
+            <ProtectedVideoPlayer src={videoUrl} viewerLabel={viewerLabel} />
+            <p className="lesson-protection-note">Protected streaming is available while your guest course entitlement remains active.</p>
+          </section>
+        )}
         <section className="course-curriculum-section">
           <h2>Course curriculum</h2>
-          <CourseMaterialViewer materials={materials} emptyMessage="No course-level curriculum files have been added yet." />
+          <CourseMaterialViewer materials={materials} viewerLabel={viewerLabel} emptyMessage="No course-level curriculum files have been added yet." />
         </section>
         <div className="lesson-viewer-content">
           {lessonsResult.data.length ? (
@@ -65,9 +61,7 @@ export default async function GuestCoursePage({ params }) {
               {lessonsResult.data.map((lesson) => (
                 <li key={lesson.id}>
                   {lesson.lesson_code && <code>{lesson.lesson_code}</code>}
-                  <Link href={`/e-learning/guest/${encodeURIComponent(courseId)}/${encodeURIComponent(lesson.id)}`}>
-                    {lesson.title}
-                  </Link>
+                  <Link href={'/e-learning/guest/' + encodeURIComponent(courseId) + '/' + encodeURIComponent(lesson.id)}>{lesson.title}</Link>
                   {lesson.duration_minutes && <span>{lesson.duration_minutes} min</span>}
                 </li>
               ))}
@@ -79,6 +73,7 @@ export default async function GuestCoursePage({ params }) {
             </div>
           )}
         </div>
+        <p className="lesson-protection-note">Course resources open in a protected, view-only viewer. Please do not copy or redistribute College materials.</p>
       </article>
     </section>
   );

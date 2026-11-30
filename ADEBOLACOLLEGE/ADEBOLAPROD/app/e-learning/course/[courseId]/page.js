@@ -1,7 +1,9 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import CourseMaterialViewer from '../../../../components/course-material-viewer';
+import ProtectedVideoPlayer from '../../../../components/protected-video-player';
 import { createClient } from '../../../../utils/supabase/server';
+import { maskViewerIdentity } from '../../../../utils/protected-course-content';
 
 export const dynamic = 'force-dynamic';
 
@@ -39,24 +41,11 @@ export default async function StudentCourseMaterialsPage({ params }) {
   ]);
   if (courseResult.error || materialsResult.error || lessonsResult.error || !courseResult.data) return <CourseMaterialsError />;
 
-  let materials;
-  let videoUrl = '';
-  try {
-    materials = await Promise.all((materialsResult.data || []).map(async (material) => {
-      const { data, error } = await supabase.storage.from('course-materials')
-        .createSignedUrl(material.storage_path, 300);
-      if (error) throw error;
-      return { ...material, signedUrl: data.signedUrl };
-    }));
-    if (courseResult.data.video_path) {
-      const { data, error } = await supabase.storage.from('course-videos')
-        .createSignedUrl(courseResult.data.video_path, 3600);
-      if (error) throw error;
-      videoUrl = data.signedUrl;
-    }
-  } catch {
-    return <CourseMaterialsError />;
-  }
+  const materials = materialsResult.data || [];
+  const videoUrl = courseResult.data.video_path
+    ? '/api/course-content/course/' + encodeURIComponent(courseId) + '/video'
+    : '';
+  const viewerLabel = maskViewerIdentity(user.email);
 
   return (
     <section className="container lesson-viewer-page">
@@ -70,10 +59,8 @@ export default async function StudentCourseMaterialsPage({ params }) {
         {videoUrl && (
           <section className="course-video-section">
             <h2>Course video</h2>
-            <video className="course-private-video" controls preload="metadata" src={videoUrl}>
-              Your browser does not support video playback.
-            </video>
-            <p className="lesson-protection-note">This private video link is temporary and requires an active course entitlement.</p>
+            <ProtectedVideoPlayer src={videoUrl} viewerLabel={viewerLabel} />
+            <p className="lesson-protection-note">Protected streaming is available while your course entitlement remains active.</p>
           </section>
         )}
         <section className="course-curriculum-section">
@@ -93,9 +80,9 @@ export default async function StudentCourseMaterialsPage({ params }) {
         </section>
         <section className="course-curriculum-section">
           <h2>Course resources</h2>
-          <CourseMaterialViewer materials={materials} emptyMessage="No course-level PDF resources have been added yet." />
+          <CourseMaterialViewer materials={materials} viewerLabel={viewerLabel} emptyMessage="No course-level PDF resources have been added yet." />
         </section>
-        <p className="lesson-protection-note">Private, short-lived links reduce casual copying, but cannot prevent external screen recording.</p>
+        <p className="lesson-protection-note">Course resources open in a protected, view-only viewer. Please do not copy or redistribute College materials.</p>
       </article>
     </section>
   );

@@ -5,7 +5,6 @@ const path = require('node:path');
 
 const root = path.join(__dirname, '..');
 const read = (...parts) => fs.readFileSync(path.join(root, ...parts), 'utf8');
-
 const migration = read('supabase', 'migrations', '20261130000100_course_description_and_private_course_videos.sql');
 const courseForm = read('app', 'admin', '_components', 'course-form.js');
 const coursesPage = read('app', 'admin', '(protected)', 'courses', 'page.js');
@@ -31,10 +30,10 @@ test('curriculum administration is contained within the Courses workspace', () =
   assert.match(coursesPage, /Manage curriculum/);
   assert.match(curriculumManager, /saveLessonAction/);
   assert.match(curriculumManager, /setLessonStatusAction/);
-  assert.match(legacyLessons, /redirect\('\/admin\/courses'\)/);
+  assert.match(legacyLessons, /redirect\('\\/admin\\/courses'\\)/);
 });
 
-test('each course can store one private MP4 up to 250 MB and learners receive signed URLs after access checks', () => {
+test('each course can store one private MP4 up to 250 MB and learners use protected streaming', () => {
   assert.match(migration, /course-videos/);
   assert.match(migration, /250000000/);
   assert.match(migration, /public = false/);
@@ -42,16 +41,19 @@ test('each course can store one private MP4 up to 250 MB and learners receive si
   assert.match(courseVideoManager, /250 MB/);
   assert.match(actions, /saveCourseVideoAction/);
   assert.match(coursePage, /has_course_access/);
-  assert.match(coursePage, /createSignedUrl\(courseResult\.data\.video_path, 3600\)/);
+  assert.match(coursePage, /\/api\/course-content\/course\//);
+  assert.doesNotMatch(coursePage, /createSignedUrl/);
   assert.match(guestCoursePage, /getGuestCourseAccess/);
-  assert.match(guestCoursePage, /course-videos/);
+  assert.match(guestCoursePage, /\/api\/course-content\/course\//);
+  assert.doesNotMatch(guestCoursePage, /createSignedUrl/);
 });
 
-test('Course Curriculum supports emailed private links', () => {
+test('Course Curriculum emails a protected viewer link rather than a signed Storage URL', () => {
   assert.match(materialsPage, /Course Curriculum/);
   assert.match(materialsPage, /Email link/);
   assert.match(actions, /sendCourseMaterialLinkAction/);
-  assert.match(actions, /createSignedUrl\(material\.storage_path, 24 \* 60 \* 60\)/);
+  assert.match(actions, /e-learning\/material/);
+  assert.doesNotMatch(actions, /createSignedUrl\(material\.storage_path/);
 });
 
 test('public E-Learning catalogue uses Available Lessons wording', () => {
