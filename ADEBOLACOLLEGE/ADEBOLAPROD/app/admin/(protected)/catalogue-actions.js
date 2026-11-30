@@ -485,8 +485,20 @@ export async function sendCourseMaterialLinkAction(materialId, recipientEmail) {
     const siteUrl = process.env.APP_SITE_URL;
     if (!siteUrl) throw new Error('Email delivery requires APP_SITE_URL to be configured.');
     const baseUrl = new URL(siteUrl);
-    if (process.env.NODE_ENV === 'production' && baseUrl.protocol !== 'https:') {
-      throw new Error('APP_SITE_URL must use HTTPS in production.');
+    const isLoopback = ['localhost', '127.0.0.1', '[::1]'].includes(baseUrl.hostname);
+    if (process.env.NODE_ENV === 'production' && (baseUrl.protocol !== 'https:' || isLoopback)) {
+      throw new Error('APP_SITE_URL must be a public HTTPS website origin in production.');
+    }
+    if (
+      !['http:', 'https:'].includes(baseUrl.protocol)
+      || (baseUrl.protocol !== 'https:' && !isLoopback)
+      || baseUrl.username
+      || baseUrl.password
+      || baseUrl.pathname !== '/'
+      || baseUrl.search
+      || baseUrl.hash
+    ) {
+      throw new Error('APP_SITE_URL must be a valid website origin.');
     }
     const viewerUrl = new URL('/e-learning/material/' + encodeURIComponent(materialId), baseUrl.origin);
     const accessNote = 'This protected viewer does not grant course access. The recipient must sign in or use a current guest course-access link for this course. The viewer stops working when course access expires or is revoked.';
