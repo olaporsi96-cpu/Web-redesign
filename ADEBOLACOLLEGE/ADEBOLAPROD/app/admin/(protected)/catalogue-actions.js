@@ -482,11 +482,11 @@ export async function sendCourseMaterialLinkAction(materialId, recipientEmail) {
     if (courseError) throw courseError;
     if (!course) throw new Error('The course for this curriculum file could not be found.');
 
-    const siteUrl = process.env.NEXT_PUBLIC_SITE_URL;
-    if (!siteUrl) throw new Error('Email delivery requires NEXT_PUBLIC_SITE_URL to be configured.');
+    const siteUrl = process.env.APP_SITE_URL;
+    if (!siteUrl) throw new Error('Email delivery requires APP_SITE_URL to be configured.');
     const baseUrl = new URL(siteUrl);
     if (process.env.NODE_ENV === 'production' && baseUrl.protocol !== 'https:') {
-      throw new Error('NEXT_PUBLIC_SITE_URL must use HTTPS in production.');
+      throw new Error('APP_SITE_URL must use HTTPS in production.');
     }
     const viewerUrl = new URL('/e-learning/material/' + encodeURIComponent(materialId), baseUrl.origin);
     const accessNote = 'This protected viewer does not grant course access. The recipient must sign in or use a current guest course-access link for this course. The viewer stops working when course access expires or is revoked.';
