@@ -630,9 +630,11 @@ browserTest('E-Learning course purchase opens safely without submitting a paymen
       catalogue: Boolean(document.querySelector('.learning-catalogue')),
       courseCount: document.querySelectorAll('.catalogue-demo-card').length,
       buyButton: Boolean(card && [...card.querySelectorAll('button')].find(button => button.innerText.trim() === 'Buy Now')),
+      curriculumLink: Boolean(card && [...card.querySelectorAll('a')].find(link => link.innerText.trim() === 'Open course curriculum')),
     };
   })()`);
   assert.ok(purchase.catalogue, 'The E-Learning catalogue should render.');
+  assert.equal(purchase.curriculumLink, false, 'The course card should not show a separate Open course curriculum action.');
   if (purchase.courseCount > 0) {
     assert.ok(purchase.buyButton, 'Published courses should provide a Buy Now action.');
     for (const theme of ['light', 'dark']) {
@@ -651,12 +653,13 @@ browserTest('E-Learning course purchase opens safely without submitting a paymen
         alerts: [...(document.querySelector('[role="dialog"]')?.querySelectorAll('[role="alert"]') || [])].map(node => node.innerText.trim()),
       }))()`);
       assert.match(checkout.dialog, /Submit bank-transfer payment/i);
-      const checkoutOffersSubmission = /Submit for review/i.test(checkout.submitButtons.join(' '));
+      const checkoutOffersSubmission = /^Pay$/i.test(checkout.submitButtons.join(' '));
       const checkoutExplainsUnavailable = /not currently configured|not configured/i.test(checkout.alerts.join(' '));
       if (checkoutOffersSubmission) {
         assert.doesNotMatch(checkout.dialog, /Checkout cannot be completed until all four payment fields are saved/i,
           'Configured checkout must not simultaneously show the unavailable-payment warning.');
         assert.match(checkout.dialog, /Proof of transfer/i, 'Configured checkout must request private payment proof.');
+        assert.match(checkout.submitButtons.join(' '), /Pay/i, 'The checkout action should be labelled Pay.');
         assert.match(checkout.dialog, /Payment reference/i, 'Configured checkout must request a payment reference.');
       } else {
         assert.ok(checkoutExplainsUnavailable,
