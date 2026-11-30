@@ -123,7 +123,10 @@ test('guest checkout works without an authenticated Supabase session', () => {
     'components',
     'learning-catalogue.js',
   ), 'utf8');
-  const submit = catalogue.match(/async function submit\(event\) \{[\\s\\S]*?\n  \}\n\n  return/)[0];
+  const submitStart = catalogue.indexOf('async function submit(event) {');
+  const submitEnd = catalogue.indexOf('\n  }\n\n  return', submitStart);
+  assert.ok(submitStart >= 0 && submitEnd > submitStart, 'The checkout submit handler should be present.');
+  const submit = catalogue.slice(submitStart, submitEnd);
   const guestBranch = submit.indexOf("if (checkoutMode === 'guest')");
   const sessionLookup = submit.indexOf("supabase.auth.getUser()");
 
