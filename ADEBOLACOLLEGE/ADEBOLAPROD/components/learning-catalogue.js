@@ -45,9 +45,11 @@ export default function LearningCatalogue({ courses, lessons, paymentSettings })
       try {
         const { data, error } = await createClient().auth.getUser();
         if (!active) return;
-        if (error) {
+        if (error && error.name !== 'AuthSessionMissingError') {
           setMessage(`Unable to check your sign-in status: ${error.message}`);
+          setCheckoutMode('guest');
         } else {
+          // No active session is expected for a guest buyer.
           setCheckoutMode(data.user ? 'student' : 'guest');
         }
       } catch (error) {
@@ -79,9 +81,8 @@ export default function LearningCatalogue({ courses, lessons, paymentSettings })
     let uploadedStudentProofPath = '';
     try {
       const supabase = createClient();
-      const { data: { user }, error: authError } = await supabase.auth.getUser();
-      if (authError) throw new Error(`Unable to verify the current session: ${authError.message}`);
 
+      // Guest checkout is deliberately independent of Supabase Auth sessions.
       if (checkoutMode === 'guest') {
         if (!proof) throw new Error('Attach a payment receipt to submit a guest order.');
         const mimeType = proofMimeType(proof);
@@ -112,6 +113,8 @@ export default function LearningCatalogue({ courses, lessons, paymentSettings })
         return;
       }
 
+      const { data: { user }, error: authError } = await supabase.auth.getUser();
+      if (authError) throw new Error(`Unable to verify the current session: ${authError.message}`);
       if (!user) throw new Error('Sign in with an active student account, or choose guest checkout.');
       if (!proof) throw new Error('Attach payment proof to submit as a student.');
       const mimeType = proofMimeType(proof);
