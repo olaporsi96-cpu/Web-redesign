@@ -258,37 +258,102 @@ export default function LearningCatalogue({ courses, lessons, paymentSettings })
             {bankIsConfigured ? (
               <>
                 <p>Transfer {formatPrice(courses.find((item) => item.id === selectedCourse)?.price || 0)} to {paymentSettings.bank_name}, account name {paymentSettings.account_name}, account number {paymentSettings.account_number} ({paymentSettings.account_type}). No order grants course access until an Admin verifies the payment and approves it.</p>
-                <form className="admin-form" onSubmit={submit}>
-              <fieldset className="checkout-mode-options">
-                <legend>Checkout type</legend>
-                <label><input type="radio" name="checkout-mode" value="guest" checked={checkoutMode === 'guest'} onChange={() => setCheckoutMode('guest')} /> Guest checkout</label>
-                <label><input type="radio" name="checkout-mode" value="student" checked={checkoutMode === 'student'} onChange={() => setCheckoutMode('student')} /> Signed-in student</label>
-              </fieldset>
-              {checkoutMode === 'guest' ? (
-                <>
-                  <label>Your name
-                    <input required maxLength={100} value={buyerName} onChange={(event) => setBuyerName(event.target.value)} />
+                <form className="checkout-form" onSubmit={submit}>
+                  <fieldset className="checkout-mode-options">
+                    <legend>Checkout type</legend>
+                    <div className="checkout-mode-options__choices">
+                      <label className={checkoutMode === 'guest' ? 'is-selected' : ''}>
+                        <input
+                          type="radio"
+                          name="checkout-mode"
+                          value="guest"
+                          checked={checkoutMode === 'guest'}
+                          onChange={() => setCheckoutMode('guest')}
+                        />
+                        <span>Guest checkout</span>
+                      </label>
+                      <label className={checkoutMode === 'student' ? 'is-selected' : ''}>
+                        <input
+                          type="radio"
+                          name="checkout-mode"
+                          value="student"
+                          checked={checkoutMode === 'student'}
+                          onChange={() => setCheckoutMode('student')}
+                        />
+                        <span>Signed-in student</span>
+                      </label>
+                    </div>
+                  </fieldset>
+
+                  {checkoutMode === 'guest' ? (
+                    <div className="checkout-field-grid">
+                      <label className="checkout-field">
+                        <span>Your name</span>
+                        <input
+                          type="text"
+                          autoComplete="name"
+                          required
+                          maxLength={100}
+                          value={buyerName}
+                          onChange={(event) => setBuyerName(event.target.value)}
+                        />
+                      </label>
+                      <label className="checkout-field">
+                        <span>Email for course access</span>
+                        <input
+                          type="email"
+                          autoComplete="email"
+                          required
+                          maxLength={254}
+                          value={buyerEmail}
+                          onChange={(event) => setBuyerEmail(event.target.value)}
+                        />
+                      </label>
+                    </div>
+                  ) : (
+                    <p className="checkout-student-note">
+                      Student checkout requires an active student sign-in. <Link href="/student/login">Sign in</Link>.
+                    </p>
+                  )}
+
+                  <label className="checkout-field">
+                    <span>Proof of transfer <small>JPEG, PNG, or PDF · Maximum 10 MB</small></span>
+                    <input
+                      className="checkout-file-input"
+                      type="file"
+                      required
+                      accept="image/jpeg,image/png,application/pdf,.jpg,.jpeg,.png,.pdf"
+                      onChange={(event) => setProof(event.target.files?.[0] || null)}
+                    />
                   </label>
-                  <label>Email for course access
-                    <input required type="email" autoComplete="email" maxLength={254} value={buyerEmail} onChange={(event) => setBuyerEmail(event.target.value)} />
+                  {proof && (
+                    <p className="checkout-help">Selected: {proof.name} · {(proof.size / (1024 * 1024)).toFixed(1)} MB</p>
+                  )}
+
+                  <label className="checkout-field">
+                    <span>Payment reference</span>
+                    <input
+                      type="text"
+                      autoComplete="off"
+                      required
+                      maxLength={120}
+                      value={reference}
+                      onChange={(event) => setReference(event.target.value)}
+                    />
                   </label>
-                </>
-              ) : <p className="field-hint">Student checkout requires an active student sign-in. <Link href="/student/login">Sign in</Link>.</p>}
-              <label>Proof of transfer (JPEG, PNG, or PDF; max 10 MB)
-                <input required type="file" accept="image/jpeg,image/png,application/pdf,.jpg,.jpeg,.png,.pdf" onChange={(event) => setProof(event.target.files?.[0] || null)} />
-              </label>
-              {proof && <p className="field-hint">Selected: {proof.name} · {(proof.size / (1024 * 1024)).toFixed(1)} MB</p>}
-              <label>Payment reference
-                <input required maxLength={120} value={reference} onChange={(event) => setReference(event.target.value)} />
-              </label>
-              {message && <p className="field-error" role="status">{message}</p>}
-              {checkoutModeLoading && <p className="field-hint" role="status">Checking sign-in status…</p>}
-              <p className="field-hint">{checkoutMode === 'guest'
-                ? 'Your receipt is uploaded to private storage. An Admin must verify the transfer before a seven-day course-access link is emailed to you.'
-                : 'Payment proof remains private. Access is granted for seven days after Admin approval.'}</p>
-              <div className="dialog-actions">
-                <button type="submit" className="admin-button button-primary" disabled={busy || checkoutModeLoading}>{busy ? 'Submitting…' : 'Submit for review'}</button>
-              </div>
+
+                  {message && <p className="field-error" role="status">{message}</p>}
+                  {checkoutModeLoading && <p className="checkout-help" role="status">Checking sign-in status…</p>}
+                  <p className="checkout-note">
+                    {checkoutMode === 'guest'
+                      ? 'Your receipt is uploaded to private storage. An Admin must verify the transfer before a seven-day course-access link is emailed to you.'
+                      : 'Payment proof remains private. Access is granted for seven days after Admin approval.'}
+                  </p>
+                  <div className="checkout-actions">
+                    <button type="submit" className="admin-button button-primary" disabled={busy || checkoutModeLoading}>
+                      {busy ? 'Processing…' : 'Pay'}
+                    </button>
+                  </div>
                 </form>
               </>
             ) : (
