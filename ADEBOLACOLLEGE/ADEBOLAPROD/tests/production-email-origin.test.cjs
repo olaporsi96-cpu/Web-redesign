@@ -6,17 +6,16 @@ const path = require('node:path');
 const root = path.join(__dirname, '..');
 const read = (...parts) => fs.readFileSync(path.join(root, ...parts), 'utf8');
 
-test('all server-side email and invitation link generators use APP_SITE_URL', () => {
+test('all custom account and guest course email generators use the server-only public origin helper', () => {
   const sources = [
-    read('app', 'admin', '(protected)', 'students', 'actions.js'),
-    read('app', 'admin', '(protected)', 'users', 'actions.js'),
-    read('app', 'admin', '(protected)', 'catalogue-actions.js'),
-    read('app', 'auth', 'confirm', 'actions.js'),
+    read('utils', 'account-action-email.js'),
     read('utils', 'course-email.js'),
-    read('utils', 'pending-invitation-email.js'),
+    read('app', 'auth', 'confirm', 'actions.js'),
+    read('app', 'auth', 'recovery', 'confirm', 'actions.js'),
+    read('app', 'e-learning', 'access', 'route.js'),
   ];
   for (const source of sources) {
-    assert.match(source, /APP_SITE_URL/);
+    assert.match(source, /APP_SITE_URL|createInvitationRedirect/);
     assert.doesNotMatch(source, /NEXT_PUBLIC_SITE_URL/);
   }
 });
