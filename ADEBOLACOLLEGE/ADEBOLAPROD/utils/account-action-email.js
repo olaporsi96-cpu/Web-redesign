@@ -48,29 +48,27 @@ export async function sendAccountActionEmail({
   displayName,
   accountLabel,
   expectedUserId,
+  userData,
   next,
   flow,
+  onGenerated,
 }) {
   const config = accountFlows[flow];
+  const allowedNext = flow === 'invite' || flow === 'magiclink'
+    ? ['accept-student', 'accept-subadmin']
+    : ['student', 'subadmin'];
+
   if (
     !config
     || !authAdmin
     || typeof email !== 'string'
     || !email.trim()
-    || typeof expectedUserId !== 'string'
-    || !expectedUserId
-    || !['accept-student', 'accept-subadmin', 'student', 'subadmin'].includes(next)
+    || !allowedNext.includes(next)
+    || (flow !== 'invite' && (typeof expectedUserId !== 'string' || !expectedUserId))
+    || (flow === 'invite' && expectedUserId && typeof expectedUserId !== 'string')
+    || (onGenerated && typeof onGenerated !== 'function')
   ) {
     return { ok: false, error: 'The account email request is incomplete or invalid.' };
-  }
-  if (
-    (flow === 'invite' || flow === 'magiclink')
-    && !['accept-student', 'accept-subadmin'].includes(next)
-  ) {
-    return { ok: false, error: 'The activation email has an invalid account destination.' };
-  }
-  if (flow === 'recovery' && !['student', 'subadmin'].includes(next)) {
-    return { ok: false, error: 'The recovery email has an invalid account destination.' };
   }
 
   let redirectTo;
@@ -90,26 +88,55 @@ export async function sendAccountActionEmail({
   const { data, error } = await authAdmin.auth.admin.generateLink({
     type: config.type,
     email: email.trim(),
-    options: { redirectTo },
+    options: {
+      redirectTo,
+      ...(userData ? { data: userData } : {}),
+    },
   });
   if (error) {
     return { ok: false, error: `Supabase could not generate the one-time link: ${error.message}` };
   }
 
-  if (!data?.user?.id || data.user.id !== expectedUserId) {
+  const userId = data?.user?.id;
+  if (!userId || (expectedUserId && userId !== expectedUserId)) {
     return {
       ok: false,
-      error: 'Supabase returned a link for a different account. No email was sent and no account was changed.',
+      error: 'Supabase returned a link for a different or incomplete account. No email was sent.',
     };
+  }
+
+  if (onGenerated) {
+    try {
+      const persisted = await onGenerated(userId);
+      if (!persisted?.ok) {
+        return {
+          ok: false,
+          invitationCreated: true,
+          error: persisted?.error || 'The invitation exists, but the account record could not be saved. Do not create a duplicate account.',
+        };
+      }
+    } catch (persistError) {
+      return {
+        ok: false,
+        invitationCreated: true,
+        error: persistError instanceof Error
+          ? `The invitation exists, but the account record could not be saved: ${persistError.message}. Do not create a duplicate account.`
+          : 'The invitation exists, but the account record could not be saved. Do not create a duplicate account.',
+      };
+    }
   }
 
   const tokenHash = data?.properties?.hashed_token;
   if (typeof tokenHash !== 'string' || tokenHash.length < 20 || tokenHash.length > 512) {
-    return { ok: false, error: 'Supabase did not return a valid one-time token.' };
+    return {
+      ok: false,
+      invitationCreated: flow === 'invite',
+      error: 'Supabase did not return a valid one-time token. The account was not deleted; ask an Admin to reissue its email.',
+    };
   }
 
-  // Build the application URL ourselves. This avoids depending on a Supabase
-  // email-template redirect and keeps the one-time token on our explicit-click page.
+  // Build the first-party URL ourselves. The link scanner only sees this page;
+  // the one-time Supabase token is exchanged after the recipient's explicit click.
   const actionUrl = new URL(redirectTo);
   actionUrl.searchParams.set('token_hash', tokenHash);
   actionUrl.searchParams.set('type', config.type);
@@ -133,11 +160,21 @@ export async function sendAccountActionEmail({
     ].join('\n'),
     html: `<p>Hello ${safeName},</p><h2>${config.heading}</h2><p>This email relates to your ${safeAccountLabel} account at Adebola College.</p><p>${config.instruction}</p><p><a href="${safeLink}">${config.button}</a></p><p>This is a one-time, time-limited link. Do not share it with anyone.</p><p>If you did not expect this email, contact Adebola College.</p>`,
   });
-  if (!delivery.ok) return delivery;
+
+  if (!delivery.ok) {
+    return {
+      ok: false,
+      invitationCreated: flow === 'invite',
+      error: flow === 'invite'
+        ? `The account was created, but the invitation email could not be sent: ${delivery.error}. Use Send account email to retry; do not create a duplicate.`
+        : delivery.error,
+    };
+  }
 
   return {
     ok: true,
     sentTo: email.trim(),
     flow,
+    ...(flow === 'invite' ? { invitationCreated: true } : {}),
   };
 }
