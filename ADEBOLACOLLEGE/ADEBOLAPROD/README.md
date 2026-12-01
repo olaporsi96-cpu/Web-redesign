@@ -37,50 +37,45 @@ Use `.env.example` as a names-and-placeholders reference. `APP_SITE_URL` is read
 
 `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` are embedded in client bundles at build time; build a staging package with the approved TEST project values. Keep `SUPABASE_SERVICE_ROLE_KEY` and `RESEND_API_KEY` server-only and configure them in the runtime environment, not the browser bundle or deployment archive. Application transaction email uses Resend and requires all three Resend-related variables above. Configure Supabase Auth email separately in the TEST project's Authentication SMTP settings (or an officially supported Send Email Hook); setting `RESEND_API_KEY` does not configure Auth invitations, confirmations, or password recovery. Use a verified sender, correct staging redirect allow-list, and inspect both Supabase Auth and Resend delivery logs. Email delivery and allowed origins have not been verified end to end.
 
-## Production Supabase Auth email and invitation configuration
+## Production invitation and password-recovery email configuration
 
-Student and Sub-Admin invitation URLs are now generated from the server-only `APP_SITE_URL` value. For the production cPanel Node.js application, set:
+The Admin-created Student and Sub-Admin invitation, pending-account activation, and Admin-issued password-recovery emails now use the application's first-party account-email helper. It asks Supabase Admin `generateLink()` for a one-time token hash, constructs the public Adebola College URL using the server-only `APP_SITE_URL`, and sends the message through the application's Resend API integration. The token is verified only after the recipient presses the confirmation button, so email scanners do not consume it merely by prefetching the link.
+
+For the production cPanel Node.js application, keep these settings:
 
 ```text
 APP_SITE_URL=https://adebolacollege.org
+RESEND_API_KEY=<your server-side Resend API key>
+CONTACT_FROM_EMAIL=<your verified sender address>
 ```
 
-Remove the old `NEXT_PUBLIC_SITE_URL` setting from the production Node.js app. Save the environment changes and restart Passenger. Do not expose `SUPABASE_SERVICE_ROLE_KEY` to the browser.
+Also keep `SUPABASE_SERVICE_ROLE_KEY` server-side. It is used to generate one-time links for the existing/new Auth user and must never be exposed to browser code. Do not use a `NEXT_PUBLIC_` variable for any of these server-side secrets or for `APP_SITE_URL`. Save changes in cPanel and restart Passenger.
 
 In the MAIN Supabase project (`wgixuojzjznktfbqelza`), configure **Authentication → URL Configuration**:
 
 - Site URL: `https://adebolacollege.org`
-- Redirect URL allow-list: include `https://adebolacollege.org/**` (or the exact required paths, including `/auth/confirm` and `/auth/accept-invite`).
+- Redirect URL allow-list: include `https://adebolacollege.org/**` (or the exact required paths, including `/auth/confirm`, `/auth/recovery/confirm`, `/auth/accept-invite`, and `/admin/password-recovery`).
 - Do not allow localhost as a production redirect.
 
 For the separate TEST/staging project, use `https://staging.adebolacollege.org` as the Site URL and allow-list that staging origin. Do not add the TEST project URL to the production application.
 
-### Invite User email template
+### Which email system is used
 
-The invitation confirmation page deliberately does not exchange a token when it loads. It waits until the invitee clicks **Accept invitation and continue**. This prevents email link scanners from consuming the one-time Supabase invite token before the person opens the email.
+- **Admin → Students → Invite** and **Admin → Sub-Admins → Invite** use the custom Resend email helper with a Supabase `invite` token.
+- **Send account email** for an existing pending/unconfirmed Student or Sub-Admin uses a fresh Supabase `magiclink` token for that same account and sends it through Resend.
+- **Send account email** for an already-confirmed Student or Sub-Admin uses a Supabase `recovery` token and sends it through Resend.
+- The recipient opens the first-party confirmation page and manually presses the button. The server then exchanges the token hash with `verifyOtp()`. Invitees are taken to the existing password-creation page; recovery recipients are taken to the password-reset page after their session and role are verified.
+- A Resend delivery failure does not delete the Auth user or the profile. The Admin should use **Send account email** to retry; do not create a duplicate account.
 
-In **Authentication → Email Templates → Invite user**, replace the default `{{ .ConfirmationURL }}` link with this template link:
+The custom Admin-issued messages use `RESEND_API_KEY` and `CONTACT_FROM_EMAIL`; they do not use the Supabase **Invite User** template or Supabase Auth SMTP delivery. The Supabase **Invite User** template can remain as a fallback for any other flow that explicitly uses Supabase's built-in `inviteUserByEmail()` method, but the current Admin Student/Sub-Admin invite actions do not call that method.
 
-```html
-<h2>You've been invited to Adebola College</h2>
-<p>An administrator has invited you to activate your Adebola College account.</p>
-<p><a href="{{ .RedirectTo }}&amp;token_hash={{ .TokenHash }}&amp;type=invite">Accept invitation</a></p>
-<p>Open this link yourself to review and accept the invitation. If it has expired, ask the College administrator to check the pending account.</p>
-```
+The self-service **Forgot your password?** form still uses Supabase's `resetPasswordForEmail()` flow. For that separate flow, configure custom SMTP in the MAIN Supabase project's Authentication settings and keep its recovery email template compatible with Supabase's standard confirmation URL/session flow. The application's Resend variables do not configure Supabase Auth's SMTP server. Use a verified sending domain with valid SPF/DKIM records (and DMARC where available), and inspect Supabase Authentication logs plus the SMTP provider's delivery/bounce logs when self-service reset mail is not received. Do not disable email confirmation to work around a delivery issue.
 
-`{{ .RedirectTo }}` already contains the appropriate `next=accept-student` or `next=accept-subadmin` value created by the server action. Keep the Invite User template using the supplied token hash; do not use the default Supabase `ConfirmationURL` for this two-step screen. The redirect origin must be in the Supabase allow-list. Turn off email click-tracking/link rewriting for Auth emails.
-
-### Auth email delivery (Gmail recipients)
-
-A Gmail address is a valid invite recipient. It is not the sender configuration. Supabase's built-in Auth mailer is for testing only: it restricts delivery to organization team-authorized addresses and currently has a low project-wide send limit. For real student and Sub-Admin Gmail recipients, configure a **custom SMTP provider** in the MAIN Supabase project's Authentication settings. Use a provider such as Resend SMTP, Brevo, Postmark, SendGrid, or Amazon SES, and verify the sending domain's SPF/DKIM records (and DMARC where available). Use a verified sender on the College's domain.
-
-The app's `RESEND_API_KEY` and `CONTACT_FROM_EMAIL` variables send application transaction messages; they do not configure Supabase Auth invitation, confirmation, or recovery delivery. After enabling custom SMTP, inspect **Authentication → Logs** and the SMTP provider's delivery/bounce logs when a Gmail recipient reports no email. Do not disable email confirmation to work around a delivery issue.
-
-A link already sent cannot be changed in place. Once the correct template and SMTP configuration are active, invitees must use a newly issued valid invitation. A previously expired or already-used token remains invalid. Do not delete an existing Auth user or recreate the student/Sub-Admin record merely to retry an email.
+A link already sent cannot be changed in place. After deploying this build, use **Send account email** to issue a fresh link for an existing account, or create a new invite for a new account. An expired or already-used one-time token remains invalid. Do not delete an existing Auth user or recreate the Student/Sub-Admin record merely to retry an email.
 
 ## Production release changes in this package
 
-The production build uses `APP_SITE_URL=https://adebolacollege.org` at server runtime. In Namecheap **Setup Node.js App → adebola-production**, set that value and remove the old `NEXT_PUBLIC_SITE_URL` variable. Also keep `SUPABASE_SERVICE_ROLE_KEY`, `RESEND_API_KEY`, and `CONTACT_FROM_EMAIL` server-only. `RESEND_API_KEY` and `CONTACT_FROM_EMAIL` are required for reissuing an activation link to an existing pending Student/Sub-Admin and for payment decision emails.
+The production build uses `APP_SITE_URL=https://adebolacollege.org` at server runtime. In Namecheap **Setup Node.js App → adebola-production**, set that value and remove the old `NEXT_PUBLIC_SITE_URL` variable. Also keep `SUPABASE_SERVICE_ROLE_KEY`, `RESEND_API_KEY`, and `CONTACT_FROM_EMAIL` server-only. `RESEND_API_KEY` and `CONTACT_FROM_EMAIL` are required for Admin-created Student/Sub-Admin invitations, account reissue/recovery emails, and application transaction emails.
 
 The package includes the additive SQL migration at `deployment/migrations/20261201000100_course_video_50mb_limit.sql`. Before testing a course video upload in the live app, run this migration once in the **MAIN** Supabase SQL editor. It reduces the private `course-videos` bucket's maximum file size to 50 MiB and checks that the bucket remains private and MP4-only. It does not delete video objects, course metadata, payment records, or entitlements. Do not run it against the staging project.
 
