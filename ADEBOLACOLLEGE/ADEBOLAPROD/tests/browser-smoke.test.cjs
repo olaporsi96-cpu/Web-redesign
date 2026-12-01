@@ -621,9 +621,7 @@ browserTest('public navigation, dropdowns, mobile menu, homepage logo, and Admis
   }
 });
 
-browserTest('E-Learning course purchase opens safely without submitting a payment', async () => {
-  await setViewport(viewports[0]);
-  await navigate('/e-learning');
+browserTest('E-Learning course purchase is spaced and responsive without submitting a payment', async () => {
   const purchase = await evaluate(`(() => {
     const card = document.querySelector('.catalogue-demo-card');
     return {
@@ -635,82 +633,96 @@ browserTest('E-Learning course purchase opens safely without submitting a paymen
   assert.ok(purchase.catalogue, 'The E-Learning catalogue should render.');
   if (purchase.courseCount > 0) {
     assert.ok(purchase.buyButton, 'Published courses should provide a Buy Now action.');
-    for (const theme of ['light', 'dark']) {
-      await navigate('/');
-      await evaluate(`localStorage.setItem('adebola-theme', '${theme}'); document.documentElement.dataset.theme = '${theme}'`);
-      await navigate('/e-learning');
-      const activeTheme = await evaluate(`document.documentElement.dataset.theme || ''`);
-      assert.equal(activeTheme, theme, `Checkout should render in the ${theme} theme.`);
-      await evaluate(`(() => {
-        const card = document.querySelector('.catalogue-demo-card');
-        [...card.querySelectorAll('button')].find(button => button.innerText.trim() === 'Buy Now').click();
-      })()`);
-      const checkout = await evaluate(`(() => {
-        const dialog = document.querySelector('[role="dialog"]');
-        const rect = (node) => {
-          const r = node.getBoundingClientRect();
-          return { top: r.top, right: r.right, bottom: r.bottom, left: r.left, width: r.width, height: r.height };
-        };
-        const fields = [...(dialog?.querySelectorAll('.checkout-field') || [])].map((node) => ({
-          label: node.innerText.trim(),
-          ...rect(node),
-          input: node.querySelector('input') ? rect(node.querySelector('input')) : null,
-        }));
-        const mode = dialog?.querySelector('.checkout-mode-options');
-        const modeRect = mode ? rect(mode) : null;
-        const firstField = fields[0] || null;
-        const overlaps = fields.some((a, i) => fields.slice(i + 1).some((b) => (
-          a.left < b.right - 1 && a.right > b.left + 1
-          && a.top < b.bottom - 1 && a.bottom > b.top + 1
-        )));
-        return {
-          dialog: dialog?.innerText || '',
-          submitButtons: [...(dialog?.querySelectorAll('button') || [])].map(button => button.innerText.trim()),
-          alerts: [...(dialog?.querySelectorAll('[role="alert"]') || [])].map(node => node.innerText.trim()),
-          formClass: dialog?.querySelector('form')?.className || '',
-          modeChoices: dialog?.querySelectorAll('.checkout-mode-options__choices label').length || 0,
-          modeBottom: modeRect?.bottom || 0,
-          firstFieldTop: firstField?.top || 0,
-          fields,
-          overlaps,
-          horizontalOverflow: Boolean(dialog && dialog.scrollWidth > dialog.clientWidth + 1),
-          viewportWidth: window.innerWidth,
-          dialogWidth: dialog ? rect(dialog).width : 0,
-        };
-      })()`);
-      assert.match(checkout.dialog, /Submit bank-transfer payment/i);
-      const checkoutOffersSubmission = /\\bPay\\b/.test(checkout.submitButtons.join(' '));
-      const checkoutExplainsUnavailable = /not currently configured|not configured/i.test(checkout.alerts.join(' '));
-      if (checkoutOffersSubmission) {
-        assert.doesNotMatch(checkout.dialog, /Checkout cannot be completed until all four payment fields are saved/i,
-          'Configured checkout must not simultaneously show the unavailable-payment warning.');
-        assert.match(checkout.dialog, /Proof of transfer/i, 'Configured checkout must request private payment proof.');
-        assert.match(checkout.dialog, /Payment reference/i, 'Configured checkout must request a payment reference.');
-        assert.equal(checkout.formClass, 'checkout-form', 'Public checkout must use its own layout, not Admin dashboard form CSS.');
-        assert.equal(checkout.modeChoices, 2, 'Checkout type should render two clearly separated options.');
-        assert.ok(checkout.firstFieldTop > checkout.modeBottom + 4, 'Guest input fields must be spaced below the checkout type group.');
-        assert.equal(checkout.overlaps, false, 'Checkout input fields must not overlap.');
-        assert.equal(checkout.horizontalOverflow, false, 'Checkout dialog must not overflow horizontally.');
-      } else {
-        assert.ok(checkoutExplainsUnavailable,
-          'Checkout without all four bank-transfer settings must explain why payment submission is unavailable.');
+    for (const viewport of viewports) {
+      for (const theme of ['light', 'dark']) {
+        await setViewport(viewport);
+        await navigate('/');
+        await evaluate(`localStorage.setItem('adebola-theme', '${theme}'); document.documentElement.dataset.theme = '${theme}'`);
+        await navigate('/e-learning');
+        const activeTheme = await evaluate(`document.documentElement.dataset.theme || ''`);
+        assert.equal(activeTheme, theme, `Checkout should render in the ${theme} theme.`);
+
+        await evaluate(`(() => {
+          const card = document.querySelector('.catalogue-demo-card');
+          [...card.querySelectorAll('button')].find(button => button.innerText.trim() === 'Buy Now').click();
+        })()`);
+        await delay(100);
+
+        const checkout = await evaluate(`(() => {
+          const dialog = document.querySelector('[role="dialog"]');
+          const rect = (node) => {
+            const r = node.getBoundingClientRect();
+            return { top: r.top, right: r.right, bottom: r.bottom, left: r.left, width: r.width, height: r.height };
+          };
+          const fields = [...(dialog?.querySelectorAll('.checkout-field') || [])].map((node) => ({
+            label: node.innerText.trim(),
+            ...rect(node),
+            input: node.querySelector('input') ? rect(node.querySelector('input')) : null,
+          }));
+          const mode = dialog?.querySelector('.checkout-mode-options');
+          const modeRect = mode ? rect(mode) : null;
+          const firstField = fields[0] || null;
+          const overlaps = fields.some((a, i) => fields.slice(i + 1).some((b) => (
+            a.left < b.right - 1 && a.right > b.left + 1
+            && a.top < b.bottom - 1 && a.bottom > b.top + 1
+          )));
+          return {
+            dialog: dialog?.innerText || '',
+            submitButtons: [...(dialog?.querySelectorAll('button') || [])].map(button => button.innerText.trim()),
+            alerts: [...(dialog?.querySelectorAll('[role="alert"]') || [])].map(node => node.innerText.trim()),
+            formClass: dialog?.querySelector('form')?.className || '',
+            modeChoices: dialog?.querySelectorAll('.checkout-mode-options__choices label').length || 0,
+            modeBottom: modeRect?.bottom || 0,
+            firstFieldTop: firstField?.top || 0,
+            fields,
+            overlaps,
+            horizontalOverflow: Boolean(dialog && dialog.scrollWidth > dialog.clientWidth + 1),
+            viewportWidth: window.innerWidth,
+            dialogWidth: dialog ? rect(dialog).width : 0,
+          };
+        })()`);
+
+        assert.match(checkout.dialog, /Submit bank-transfer payment/i);
+        const checkoutOffersSubmission = checkout.submitButtons.includes('Pay');
+        const checkoutExplainsUnavailable = /not currently configured|not configured/i.test(checkout.alerts.join(' '));
+        if (checkoutOffersSubmission) {
+          assert.doesNotMatch(checkout.dialog, /Checkout cannot be completed until all four payment fields are saved/i,
+            'Configured checkout must not simultaneously show the unavailable-payment warning.');
+          assert.match(checkout.dialog, /Proof of transfer/i, 'Configured checkout must request private payment proof.');
+          assert.match(checkout.dialog, /Payment reference/i, 'Configured checkout must request a payment reference.');
+          assert.equal(checkout.formClass, 'checkout-form', 'Public checkout must use its own layout, not Admin dashboard form CSS.');
+          assert.equal(checkout.modeChoices, 2, 'Checkout type should render two clearly separated options.');
+          assert.ok(checkout.firstFieldTop > checkout.modeBottom + 4, 'Guest input fields must be spaced below the checkout type group.');
+          assert.equal(checkout.overlaps, false, 'Checkout fields must not overlap.');
+          assert.equal(checkout.horizontalOverflow, false, 'Checkout dialog must not overflow horizontally.');
+          if (viewport.name === 'mobile') {
+            assert.ok(checkout.dialogWidth <= viewport.width, 'Mobile checkout dialog must fit the viewport width.');
+            assert.ok(checkout.fields.length >= 3, 'Guest checkout should show name, email, proof, and reference fields.');
+          }
+        } else {
+          assert.ok(checkoutExplainsUnavailable,
+            'Checkout without all four bank-transfer settings must explain why payment submission is unavailable.');
+        }
+
+        const checkoutAudit = await auditContrastWithin('[role="dialog"]');
+        for (const failure of checkoutAudit.failures) {
+          report.contrastFailures.push({ route: '/e-learning', theme, viewport: viewport.name, state: 'checkout-modal', ...failure });
+        }
+        const screenshot = `course-purchase-checkout-${viewport.name}-${theme}`;
+        await saveScreenshot(screenshot);
+        record('course purchase checkout', {
+          ...purchase,
+          theme,
+          viewport: viewport.name,
+          checkoutOpen: true,
+          submissionAttempted: false,
+          layout: checkout,
+          ...checkoutAudit,
+          screenshot: `screenshots/${screenshot}.png`,
+        });
+        assert.equal(checkoutAudit.failures.length, 0,
+          `${viewport.name} ${theme} checkout modal contrast failures: ${JSON.stringify(checkoutAudit.failures, null, 2)}`);
       }
-      const checkoutAudit = await auditContrastWithin('[role="dialog"]');
-      for (const failure of checkoutAudit.failures) {
-        report.contrastFailures.push({ route: '/e-learning', theme, viewport: 'desktop', state: 'checkout-modal', ...failure });
-      }
-      const screenshot = `course-purchase-checkout-${theme}`;
-      await saveScreenshot(screenshot);
-      record('course purchase checkout', {
-        ...purchase,
-        theme,
-        checkoutOpen: true,
-        submissionAttempted: false,
-        ...checkoutAudit,
-        screenshot: `screenshots/${screenshot}.png`,
-      });
-      assert.equal(checkoutAudit.failures.length, 0,
-        `${theme} checkout modal contrast failures: ${JSON.stringify(checkoutAudit.failures, null, 2)}`);
     }
   } else {
     record('course purchase checkout', {
