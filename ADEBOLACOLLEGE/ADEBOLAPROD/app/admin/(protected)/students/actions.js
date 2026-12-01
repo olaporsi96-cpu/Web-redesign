@@ -4,11 +4,10 @@ import 'server-only';
 import { createClient as createSupabaseClient } from '@supabase/supabase-js';
 import { createClient } from '../../../../utils/supabase/server';
 import adminAuthorization from '../../../../utils/admin-authorization.cjs';
-import invitationRedirect from '../../../../utils/invitation-redirect.cjs';
 import invitationErrors from '../../../../utils/invitation-error.cjs';
 import accountEmailState from '../../../../utils/auth-account-state.cjs';
 import accountArchiving from '../../../../utils/account-archiving.cjs';
-import { resendPendingAccountActivation } from '../../../../utils/pending-invitation-email';
+import { sendAccountActionEmail } from '../../../../utils/account-action-email';
 
 const {
   effectiveAdminPermissions,
@@ -16,7 +15,6 @@ const {
   isAdminEnabledProfile,
   isMainAdminProfile,
 } = adminAuthorization;
-const { createInvitationRedirect } = invitationRedirect;
 const { invitationFailure } = invitationErrors;
 const { getAccountEmailAction } = accountEmailState;
 const { profileSelectColumns, isAccountArchivingEnabled } = accountArchiving;
@@ -120,7 +118,7 @@ export async function inviteStudent({ name, studentNumber, email }) {
   if (typeof studentNumber !== 'string' || !studentNumber.trim() || studentNumber.trim().length > 50) {
     return { ok: false, error: 'Enter a student number of 1 to 50 characters.' };
   }
-  if (typeof email !== 'string' || email.trim().length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+  if (typeof email !== 'string' || email.trim().length > 254 || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email.trim())) {
     return { ok: false, error: 'Enter a valid email address.' };
   }
 
@@ -157,30 +155,25 @@ export async function inviteStudent({ name, studentNumber, email }) {
     if (existingStudentEmail) return { ok: false, error: 'A student record already uses this email address.' };
 
     const authAdmin = getAuthAdminClient();
-    const redirectTo = createInvitationRedirect(
-      process.env.APP_SITE_URL,
-      '/auth/confirm?next=accept-student',
-    );
-    const { data, error } = await authAdmin.auth.admin.inviteUserByEmail(email.trim(), {
-      data: { name: name.trim() },
-      redirectTo,
+    return sendAccountActionEmail({
+      authAdmin,
+      email: email.trim(),
+      displayName: name.trim(),
+      accountLabel: 'Student',
+      next: 'accept-student',
+      flow: 'invite',
+      userData: { name: name.trim() },
+      onGenerated: async (userId) => {
+        const { error: studentError } = await supabase.rpc('create_invited_student', {
+          target_user_id: userId,
+          target_name: name.trim(),
+          target_student_number: studentNumber.trim(),
+        });
+        return studentError
+          ? { ok: false, error: `The invitation was created, but the student record could not be saved: ${studentError.message}` }
+          : { ok: true };
+      },
     });
-    if (error) return invitationFailure(error, 'student');
-    if (!data.user?.id) throw new Error('The invitation did not return a user identifier.');
-
-    const { error: studentError } = await supabase.rpc('create_invited_student', {
-      target_user_id: data.user.id,
-      target_name: name.trim(),
-      target_student_number: studentNumber.trim(),
-    });
-    if (studentError) {
-      return {
-        ok: false,
-        invitationCreated: true,
-        error: `Supabase accepted the invitation, but the student record could not be saved: ${studentError.message}. No account was deleted. Do not retry with this email; ask an administrator to reconcile this pending account.`,
-      };
-    }
-    return { ok: true };
   } catch (error) {
     return invitationFailure(error, 'student');
   }
@@ -245,33 +238,27 @@ export async function sendStudentAccessEmail(id) {
     const authAdmin = getAuthAdminClient();
     const { data, error } = await authAdmin.auth.admin.getUserById(student.profile_id);
     if (error) throw new Error(`Unable to check the student Auth account: ${error.message}`);
-    const emailAction = getAccountEmailAction(data.user);
     if (data.user.email?.toLowerCase() !== student.email.toLowerCase()) {
       return { ok: false, error: 'The Auth account email does not match this student record. No email was sent.' };
     }
 
-    if (emailAction === 'pending-invitation' || emailAction === 'unconfirmed') {
-      return resendPendingAccountActivation({
-        authAdmin,
-        email: data.user.email,
-        displayName: student.name,
-        accountLabel: 'Student',
-        expectedUserId: student.profile_id,
-        next: 'accept-student',
-      });
-    }
+    const emailAction = getAccountEmailAction(data.user);
+    const flow = emailAction === 'pending-invitation' || emailAction === 'unconfirmed'
+      ? 'magiclink'
+      : emailAction === 'password-recovery'
+        ? 'recovery'
+        : null;
+    if (!flow) return { ok: false, error: 'The student Auth account state could not be safely verified.' };
 
-    if (emailAction !== 'password-recovery') {
-      return { ok: false, error: 'The student Auth account state could not be safely verified.' };
-    }
-
-    const redirectTo = createInvitationRedirect(
-      process.env.APP_SITE_URL,
-      '/admin/password-recovery?next=student',
-    );
-    const { error: resetError } = await supabase.auth.resetPasswordForEmail(data.user.email, { redirectTo });
-    if (resetError) return invitationErrors.recoveryEmailFailure(resetError);
-    return { ok: true };
+    return sendAccountActionEmail({
+      authAdmin,
+      email: data.user.email,
+      displayName: student.name,
+      accountLabel: 'Student',
+      expectedUserId: student.profile_id,
+      next: flow === 'recovery' ? 'student' : 'accept-student',
+      flow,
+    });
   } catch (error) {
     return invitationErrors.recoveryEmailFailure(error);
   }
