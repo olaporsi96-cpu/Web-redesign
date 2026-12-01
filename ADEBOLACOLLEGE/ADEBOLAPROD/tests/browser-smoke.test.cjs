@@ -645,19 +645,52 @@ browserTest('E-Learning course purchase opens safely without submitting a paymen
         const card = document.querySelector('.catalogue-demo-card');
         [...card.querySelectorAll('button')].find(button => button.innerText.trim() === 'Buy Now').click();
       })()`);
-      const checkout = await evaluate(`(() => ({
-        dialog: document.querySelector('[role="dialog"]')?.innerText || '',
-        submitButtons: [...(document.querySelector('[role="dialog"]')?.querySelectorAll('button') || [])].map(button => button.innerText.trim()),
-        alerts: [...(document.querySelector('[role="dialog"]')?.querySelectorAll('[role="alert"]') || [])].map(node => node.innerText.trim()),
-      }))()`);
+      const checkout = await evaluate(`(() => {
+        const dialog = document.querySelector('[role="dialog"]');
+        const rect = (node) => {
+          const r = node.getBoundingClientRect();
+          return { top: r.top, right: r.right, bottom: r.bottom, left: r.left, width: r.width, height: r.height };
+        };
+        const fields = [...(dialog?.querySelectorAll('.checkout-field') || [])].map((node) => ({
+          label: node.innerText.trim(),
+          ...rect(node),
+          input: node.querySelector('input') ? rect(node.querySelector('input')) : null,
+        }));
+        const mode = dialog?.querySelector('.checkout-mode-options');
+        const modeRect = mode ? rect(mode) : null;
+        const firstField = fields[0] || null;
+        const overlaps = fields.some((a, i) => fields.slice(i + 1).some((b) => (
+          a.left < b.right - 1 && a.right > b.left + 1
+          && a.top < b.bottom - 1 && a.bottom > b.top + 1
+        )));
+        return {
+          dialog: dialog?.innerText || '',
+          submitButtons: [...(dialog?.querySelectorAll('button') || [])].map(button => button.innerText.trim()),
+          alerts: [...(dialog?.querySelectorAll('[role="alert"]') || [])].map(node => node.innerText.trim()),
+          formClass: dialog?.querySelector('form')?.className || '',
+          modeChoices: dialog?.querySelectorAll('.checkout-mode-options__choices label').length || 0,
+          modeBottom: modeRect?.bottom || 0,
+          firstFieldTop: firstField?.top || 0,
+          fields,
+          overlaps,
+          horizontalOverflow: Boolean(dialog && dialog.scrollWidth > dialog.clientWidth + 1),
+          viewportWidth: window.innerWidth,
+          dialogWidth: dialog ? rect(dialog).width : 0,
+        };
+      })()`);
       assert.match(checkout.dialog, /Submit bank-transfer payment/i);
-      const checkoutOffersSubmission = /Submit for review/i.test(checkout.submitButtons.join(' '));
+      const checkoutOffersSubmission = /\\bPay\\b/.test(checkout.submitButtons.join(' '));
       const checkoutExplainsUnavailable = /not currently configured|not configured/i.test(checkout.alerts.join(' '));
       if (checkoutOffersSubmission) {
         assert.doesNotMatch(checkout.dialog, /Checkout cannot be completed until all four payment fields are saved/i,
           'Configured checkout must not simultaneously show the unavailable-payment warning.');
         assert.match(checkout.dialog, /Proof of transfer/i, 'Configured checkout must request private payment proof.');
         assert.match(checkout.dialog, /Payment reference/i, 'Configured checkout must request a payment reference.');
+        assert.equal(checkout.formClass, 'checkout-form', 'Public checkout must use its own layout, not Admin dashboard form CSS.');
+        assert.equal(checkout.modeChoices, 2, 'Checkout type should render two clearly separated options.');
+        assert.ok(checkout.firstFieldTop > checkout.modeBottom + 4, 'Guest input fields must be spaced below the checkout type group.');
+        assert.equal(checkout.overlaps, false, 'Checkout input fields must not overlap.');
+        assert.equal(checkout.horizontalOverflow, false, 'Checkout dialog must not overflow horizontally.');
       } else {
         assert.ok(checkoutExplainsUnavailable,
           'Checkout without all four bank-transfer settings must explain why payment submission is unavailable.');
