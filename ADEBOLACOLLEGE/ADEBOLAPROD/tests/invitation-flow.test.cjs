@@ -23,8 +23,8 @@ test('partial invite persistence is returned as failure and blocks a second subm
     'utf8',
   );
   assert.match(accountEmailHelper, /invitationCreated: true/);
-  assert.match(accountEmailHelper, /The invitation was created, but the account record could not be saved/);
-  assert.match(accountEmailHelper, /if \\(onGenerated\\)/);
+  assert.match(accountEmailHelper, /The invitation exists, but the account record could not be saved/);
+  assert.match(accountEmailHelper, /if\\s*\\(onGenerated\\)/);
   assert.match(studentActions, /onGenerated: async \\(userId\\)/);
   assert.match(subAdminActions, /onGenerated: async \\(userId\\)/);
 
