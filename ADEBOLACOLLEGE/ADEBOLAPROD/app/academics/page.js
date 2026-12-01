@@ -1,6 +1,6 @@
 import Image from 'next/image';
 import Link from 'next/link';
-import ContactEmailLink from '../../components/contact-email-link';
+import ContactPageLink from '../../components/contact-page-link';
 
 const studyAreas = [
   {
@@ -85,7 +85,7 @@ export default function AcademicsPage() {
             <span className="eyebrow">Curriculum brochure</span>
             <h3>Request current subject information</h3>
             <p>Contact the College for its current Junior Secondary curriculum details.</p>
-            <ContactEmailLink className="text-link">Contact Adebola College</ContactEmailLink>
+            <ContactPageLink className="text-link">Contact Adebola College</ContactPageLink>
           </div>
         </div>
       </section>
@@ -100,9 +100,9 @@ export default function AcademicsPage() {
               (WAEC) and National Examinations Council (NECO) examinations. The curriculum also refers to SSCE and UTME.
             </p>
             <p>Contact the College for the complete current subject and curriculum brochure.</p>
-            <ContactEmailLink className="text-link">
+            <ContactPageLink className="text-link">
               Request curriculum information <span aria-hidden="true">→</span>
-            </ContactEmailLink>
+            </ContactPageLink>
           </div>
           <aside className="info-panel">
             <span className="eyebrow">Admissions</span>

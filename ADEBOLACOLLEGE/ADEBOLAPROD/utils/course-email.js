@@ -71,19 +71,31 @@ export async function sendPaymentStatusEmail(email, courseTitle, approved, decis
 }
 
 export async function sendGuestCourseAccessLink(email, courseTitle, rawToken) {
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL;
+  const siteUrl = process.env.APP_SITE_URL;
   if (!siteUrl) {
-    return { ok: false, error: 'Email delivery requires NEXT_PUBLIC_SITE_URL to be configured.' };
+    return { ok: false, error: 'Email delivery requires APP_SITE_URL to be configured.' };
   }
   let origin;
   try {
     const parsedUrl = new URL(siteUrl);
-    if (parsedUrl.protocol !== 'https:' && process.env.NODE_ENV === 'production') {
-      return { ok: false, error: 'NEXT_PUBLIC_SITE_URL must use HTTPS in production.' };
+    const isLoopback = ['localhost', '127.0.0.1', '[::1]'].includes(parsedUrl.hostname);
+    if (process.env.NODE_ENV === 'production' && (parsedUrl.protocol !== 'https:' || isLoopback)) {
+      return { ok: false, error: 'APP_SITE_URL must be a public HTTPS website origin in production.' };
+    }
+    if (
+      !['http:', 'https:'].includes(parsedUrl.protocol)
+      || (parsedUrl.protocol !== 'https:' && !isLoopback)
+      || parsedUrl.username
+      || parsedUrl.password
+      || parsedUrl.pathname !== '/'
+      || parsedUrl.search
+      || parsedUrl.hash
+    ) {
+      return { ok: false, error: 'APP_SITE_URL must be a valid website origin.' };
     }
     origin = parsedUrl.origin;
   } catch {
-    return { ok: false, error: 'NEXT_PUBLIC_SITE_URL is not a valid website URL.' };
+    return { ok: false, error: 'APP_SITE_URL is not a valid website URL.' };
   }
   if (!guestAccess.isGuestAccessToken(rawToken)) {
     return { ok: false, error: 'Unable to create a valid guest course-access link.' };

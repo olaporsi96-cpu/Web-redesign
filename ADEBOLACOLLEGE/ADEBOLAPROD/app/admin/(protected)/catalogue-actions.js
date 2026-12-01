@@ -9,7 +9,7 @@ import guestAccess from '../../../utils/guest-access.cjs';
 import courseMaterialValidation from '../../../utils/course-material.cjs';
 import courseVideoValidation from '../../../utils/course-video.cjs';
 import paymentSettings from '../../../utils/payment-settings.cjs';
-import { sendGuestCourseAccessLink, sendPendingOrderNotification } from '../../../utils/course-email';
+import { sendGuestCourseAccessLink, sendPendingOrderNotification, sendPaymentStatusEmail } from '../../../utils/course-email';
 import { sendResendEmail } from '../../../utils/resend-email';
 
 const {
@@ -21,7 +21,7 @@ const {
 const { formatSupabaseError } = supabaseError;
 const { profileSelectColumns } = accountArchiving;
 const { MAX_COURSE_MATERIAL_BYTES, matchesCourseMaterialSignature } = courseMaterialValidation;
-const { isMp4Signature } = courseVideoValidation;
+const { MAX_COURSE_VIDEO_BYTES, isMp4Signature } = courseVideoValidation;
 const { buildPaymentSettingsRpcArgs } = paymentSettings;
 
 const PERMISSIONS = [
@@ -148,9 +148,9 @@ export async function saveCourseVideoAction(courseId, path, fileName) {
     const storedFile = (storedFiles || []).find((item) => item.name === storageName);
     const size = Number(storedFile?.metadata?.size);
     const mimeType = storedFile?.metadata?.mimetype || storedFile?.metadata?.contentType;
-    if (!storedFile || !Number.isFinite(size) || size < 1 || size > 250 * 1000 * 1000
+    if (!storedFile || !Number.isFinite(size) || size < 1 || size > MAX_COURSE_VIDEO_BYTES
       || (mimeType && mimeType !== 'video/mp4')) {
-      throw new Error('Course videos must be valid MP4 files no larger than 250 MB.');
+      throw new Error('Course videos must be valid MP4 files no larger than 50 MB.');
     }
     const { data: signed, error: signError } = await supabase.storage
       .from('course-videos').createSignedUrl(path, 60);
@@ -482,11 +482,23 @@ export async function sendCourseMaterialLinkAction(materialId, recipientEmail) {
     if (courseError) throw courseError;
     if (!course) throw new Error('The course for this curriculum file could not be found.');
 
-    const siteUrl = process.env.NEXT_PUBLIC_SITE_URL;
-    if (!siteUrl) throw new Error('Email delivery requires NEXT_PUBLIC_SITE_URL to be configured.');
+    const siteUrl = process.env.APP_SITE_URL;
+    if (!siteUrl) throw new Error('Email delivery requires APP_SITE_URL to be configured.');
     const baseUrl = new URL(siteUrl);
-    if (process.env.NODE_ENV === 'production' && baseUrl.protocol !== 'https:') {
-      throw new Error('NEXT_PUBLIC_SITE_URL must use HTTPS in production.');
+    const isLoopback = ['localhost', '127.0.0.1', '[::1]'].includes(baseUrl.hostname);
+    if (process.env.NODE_ENV === 'production' && (baseUrl.protocol !== 'https:' || isLoopback)) {
+      throw new Error('APP_SITE_URL must be a public HTTPS website origin in production.');
+    }
+    if (
+      !['http:', 'https:'].includes(baseUrl.protocol)
+      || (baseUrl.protocol !== 'https:' && !isLoopback)
+      || baseUrl.username
+      || baseUrl.password
+      || baseUrl.pathname !== '/'
+      || baseUrl.search
+      || baseUrl.hash
+    ) {
+      throw new Error('APP_SITE_URL must be a valid website origin.');
     }
     const viewerUrl = new URL('/e-learning/material/' + encodeURIComponent(materialId), baseUrl.origin);
     const accessNote = 'This protected viewer does not grant course access. The recipient must sign in or use a current guest course-access link for this course. The viewer stops working when course access expires or is revoked.';
@@ -569,25 +581,73 @@ export async function loadPaymentOrders() {
 }
 
 export async function reviewPaymentOrderAction(id, approve, note = '') {
-  let reviewCompleted = false;
   try {
     const { supabase } = await getAdminContext('view_orders_payments');
     const { data: order, error: orderError } = await supabase.from('course_orders')
       .select('profile_id,buyer_email,course_id').eq('id', id).maybeSingle();
     if (orderError) throw orderError;
     if (!order) throw new Error('Payment order was not found.');
+
     const token = approve && !order.profile_id ? guestAccess.createGuestAccessToken() : null;
     const { error } = await supabase.rpc('review_course_order', {
-      target_order_id: id, approve_order: approve, review_note: note || '',
+      target_order_id: id,
+      approve_order: approve,
+      review_note: note || '',
       linked_profile_id: null,
       guest_token_hash: token ? guestAccess.hashGuestAccessToken(token) : null,
     });
     if (error) throw error;
-    reviewCompleted = true;
-    if (!token) return { ok: true };
+
+    let admin;
+    try {
+      admin = createAdminClient();
+    } catch (emailSetupError) {
+      return {
+        ok: true,
+        emailError: emailSetupError instanceof Error
+          ? `The payment decision was saved, but email services are not available: ${emailSetupError.message}`
+          : 'The payment decision was saved, but email services are not available.',
+      };
+    }
+
+    // Guest approvals receive the secure seven-day course link below. For
+    // signed-in students and all rejections, send a separate status message.
+    if (!token) {
+      try {
+        const { data: course, error: courseError } = await admin.from('courses')
+          .select('title').eq('id', order.course_id).maybeSingle();
+        if (courseError || !course) {
+          return { ok: true, emailError: 'The payment decision was saved, but course details could not be loaded for the buyer email.' };
+        }
+
+        let buyerEmail = order.buyer_email || '';
+        if (!buyerEmail && order.profile_id) {
+          const { data: authData, error: authError } = await admin.auth.admin.getUserById(order.profile_id);
+          if (authError) {
+            return { ok: true, emailError: 'The payment decision was saved, but the student email address could not be loaded.' };
+          }
+          buyerEmail = authData?.user?.email || '';
+        }
+        if (!buyerEmail) {
+          return { ok: true, emailError: 'The payment decision was saved, but no buyer email address is available.' };
+        }
+
+        const delivery = await sendPaymentStatusEmail(buyerEmail, course.title, approve, note);
+        if (!delivery.ok) {
+          return { ok: true, emailError: `The payment decision was saved, but the buyer status email failed: ${delivery.error}` };
+        }
+        return { ok: true };
+      } catch (emailFailure) {
+        return {
+          ok: true,
+          emailError: emailFailure instanceof Error
+            ? `The payment decision was saved, but the buyer status email failed: ${emailFailure.message}`
+            : 'The payment decision was saved, but the buyer status email could not be completed.',
+        };
+      }
+    }
 
     try {
-      const admin = createAdminClient();
       const { data: entitlement, error: entitlementError } = await admin.from('course_guest_access')
         .select('id,buyer_email,course_id').eq('order_id', id).maybeSingle();
       if (entitlementError || !entitlement) {
@@ -607,14 +667,16 @@ export async function reviewPaymentOrderAction(id, approve, note = '') {
         ? (statusError ? 'The guest access email was sent, but its delivery status could not be saved.' : '')
         : `${delivery.error}${statusError ? ' Delivery status could not be saved.' : ''}`;
       return emailError ? { ok: true, emailError } : { ok: true };
-    } catch {
-      return { ok: true, emailError: 'The guest entitlement was created, but its access email could not be completed. Retry the link from Orders and Payments.' };
+    } catch (emailFailure) {
+      return {
+        ok: true,
+        emailError: emailFailure instanceof Error
+          ? `The guest entitlement was created, but its access email could not be completed: ${emailFailure.message}`
+          : 'The guest entitlement was created, but its access email could not be completed. Retry the link from Orders and Payments.',
+      };
     }
   } catch (error) {
-    if (reviewCompleted) {
-      return { ok: true, emailError: 'The order was reviewed, but its email notification could not be completed.' };
-    }
-    return failure(error);
+    return failure(error, 'Reviewing the payment order');
   }
 }
 

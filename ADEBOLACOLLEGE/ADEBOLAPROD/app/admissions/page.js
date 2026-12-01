@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import ContactEmailLink from '../../components/contact-email-link';
+import ContactPageLink from '../../components/contact-page-link';
 
 const entrancePapers = [
   { title: 'JSS1 English', file: 'JSS1-EntranceExam-English.pdf' },
@@ -78,7 +79,7 @@ export default function AdmissionsPage() {
               The College offers academic, athletic, and arts programmes alongside character-building activities.
             </p>
             <div className="hero-actions">
-              <ContactEmailLink className="btn btn-primary">Email Admissions</ContactEmailLink>
+              <ContactPageLink className="btn btn-primary">Email Admissions</ContactPageLink>
               <Link href="/contact-us" className="btn btn-secondary">Contact details</Link>
             </div>
           </div>

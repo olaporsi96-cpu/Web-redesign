@@ -26,16 +26,68 @@ Configure these variables in the local environment:
 
 - `NEXT_PUBLIC_SUPABASE_URL`
 - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
-- `NEXT_PUBLIC_SITE_URL` — the application origin used when creating student and Sub-Admin invitations.
+- `APP_SITE_URL` — server-only runtime origin used when generating student/Sub-Admin invitations and course email links. Set it in the cPanel Node.js application environment; do not use a `NEXT_PUBLIC_` variable for this value.
 - `SUPABASE_SERVICE_ROLE_KEY` — server-only; used by invitation actions. Never expose it to browser code or commit it.
 - `SUB_ADMIN_ARCHIVING_ENABLED` — optional feature flag; set to `true` only after the matching database migration is installed.
 - `RESEND_API_KEY` — server-only Resend API key for application transaction emails.
 - `CONTACT_FROM_EMAIL` — verified sender address for application transaction emails.
 - `E_LEARNING_ADMIN_EMAIL` — explicitly approved recipient for pending course-order notifications.
 
-Use `.env.example` as a names-and-placeholders reference and configure the local application origin before sending invitations. Local and staging must use the approved development/TEST Supabase project, never the LIVE project. Do not copy secret values into `.env.example`, source control, or reports.
+Use `.env.example` as a names-and-placeholders reference. `APP_SITE_URL` is read at server runtime rather than embedded into the browser bundle. Configure it to the exact HTTPS site origin in cPanel and restart the application. Production invitation and course email helpers now reject localhost origins. Local and staging must use the approved development/TEST Supabase project, never the LIVE project. Do not copy secret values into `.env.example`, source control, or reports.
 
 `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` are embedded in client bundles at build time; build a staging package with the approved TEST project values. Keep `SUPABASE_SERVICE_ROLE_KEY` and `RESEND_API_KEY` server-only and configure them in the runtime environment, not the browser bundle or deployment archive. Application transaction email uses Resend and requires all three Resend-related variables above. Configure Supabase Auth email separately in the TEST project's Authentication SMTP settings (or an officially supported Send Email Hook); setting `RESEND_API_KEY` does not configure Auth invitations, confirmations, or password recovery. Use a verified sender, correct staging redirect allow-list, and inspect both Supabase Auth and Resend delivery logs. Email delivery and allowed origins have not been verified end to end.
+
+## Production invitation and password-recovery email configuration
+
+The Admin-created Student and Sub-Admin invitation, pending-account activation, and Admin-issued password-recovery emails now use the application's first-party account-email helper. It asks Supabase Admin `generateLink()` for a one-time token hash, constructs the public Adebola College URL using the server-only `APP_SITE_URL`, and sends the message through the application's Resend API integration. The token is verified only after the recipient presses the confirmation button, so email scanners do not consume it merely by prefetching the link.
+
+For the production cPanel Node.js application, keep these settings:
+
+```text
+APP_SITE_URL=https://adebolacollege.org
+RESEND_API_KEY=<your server-side Resend API key>
+CONTACT_FROM_EMAIL=<your verified sender address>
+```
+
+Also keep `SUPABASE_SERVICE_ROLE_KEY` server-side. It is used to generate one-time links for the existing/new Auth user and must never be exposed to browser code. Do not use a `NEXT_PUBLIC_` variable for any of these server-side secrets or for `APP_SITE_URL`. Save changes in cPanel and restart Passenger.
+
+In the MAIN Supabase project (`wgixuojzjznktfbqelza`), configure **Authentication → URL Configuration**:
+
+- Site URL: `https://adebolacollege.org`
+- Redirect URL allow-list: include `https://adebolacollege.org/**` (or the exact required paths, including `/auth/confirm`, `/auth/recovery/confirm`, `/auth/accept-invite`, and `/admin/password-recovery`).
+- Do not allow localhost as a production redirect.
+
+For the separate TEST/staging project, use `https://staging.adebolacollege.org` as the Site URL and allow-list that staging origin. Do not add the TEST project URL to the production application.
+
+### Which email system is used
+
+- **Admin → Students → Invite** and **Admin → Sub-Admins → Invite** use the custom Resend email helper with a Supabase `invite` token.
+- **Send account email** for an existing pending/unconfirmed Student or Sub-Admin uses a fresh Supabase `magiclink` token for that same account and sends it through Resend.
+- **Send account email** for an already-confirmed Student or Sub-Admin uses a Supabase `recovery` token and sends it through Resend.
+- The recipient opens the first-party confirmation page and manually presses the button. The server then exchanges the token hash with `verifyOtp()`. Invitees are taken to the existing password-creation page; recovery recipients are taken to the password-reset page after their session and role are verified.
+- A Resend delivery failure does not delete the Auth user or the profile. The Admin should use **Send account email** to retry; do not create a duplicate account.
+
+The custom Admin-issued messages use `RESEND_API_KEY` and `CONTACT_FROM_EMAIL`; they do not use the Supabase **Invite User** template or Supabase Auth SMTP delivery. The Supabase **Invite User** template can remain as a fallback for any other flow that explicitly uses Supabase's built-in `inviteUserByEmail()` method, but the current Admin Student/Sub-Admin invite actions do not call that method.
+
+The self-service **Forgot your password?** form still uses Supabase's `resetPasswordForEmail()` flow. For that separate flow, configure custom SMTP in the MAIN Supabase project's Authentication settings and keep its recovery email template compatible with Supabase's standard confirmation URL/session flow. The application's Resend variables do not configure Supabase Auth's SMTP server. Use a verified sending domain with valid SPF/DKIM records (and DMARC where available), and inspect Supabase Authentication logs plus the SMTP provider's delivery/bounce logs when self-service reset mail is not received. Do not disable email confirmation to work around a delivery issue.
+
+A link already sent cannot be changed in place. After deploying this build, use **Send account email** to issue a fresh link for an existing account, or create a new invite for a new account. An expired or already-used one-time token remains invalid. Do not delete an existing Auth user or recreate the Student/Sub-Admin record merely to retry an email.
+
+## Production release changes in this package
+
+The production build uses `APP_SITE_URL=https://adebolacollege.org` at server runtime. In Namecheap **Setup Node.js App → adebola-production**, set that value and remove the old `NEXT_PUBLIC_SITE_URL` variable. Also keep `SUPABASE_SERVICE_ROLE_KEY`, `RESEND_API_KEY`, and `CONTACT_FROM_EMAIL` server-only. `RESEND_API_KEY` and `CONTACT_FROM_EMAIL` are required for Admin-created Student/Sub-Admin invitations, account reissue/recovery emails, and application transaction emails.
+
+The package includes the additive SQL migration at `deployment/migrations/20261201000100_course_video_50mb_limit.sql`. Before testing a course video upload in the live app, run this migration once in the **MAIN** Supabase SQL editor. It reduces the private `course-videos` bucket's maximum file size to 50 MiB and checks that the bucket remains private and MP4-only. It does not delete video objects, course metadata, payment records, or entitlements. Do not run it against the staging project.
+
+The uploader and server action both enforce the same 50 MiB limit. If the browser reports that it could not reach Storage and received no HTTP response, the app no longer makes a second cleanup request because it cannot determine whether Supabase received the upload. Check the `course-videos` bucket in MAIN before retrying. A browser/network/CORS issue is not solved by the size-limit migration.
+
+The package also includes:
+- Guest checkout that does not require a Supabase Auth session; signed-in Student checkout still verifies its session.
+- An explicit-click invitation confirmation flow that avoids consuming single-use invitation tokens on page prefetch.
+- A resend path for an existing pending account that issues a fresh magic link for that same account; it does not create or delete Auth users.
+- Buyer email notices after Student approvals and rejected payments; Guest approvals still receive the seven-day course access link.
+- Admissions and curriculum CTAs that lead to the Contact Us form.
+- Ten-course preview with a View all control.
 
 ## Namecheap cPanel staging deployment
 
@@ -43,10 +95,10 @@ The staging application is `https://staging.adebolacollege.org`, with cPanel app
 
 The build pins `@next/swc-wasm-nodejs` to the exact Next.js version as a fallback for Linux systems where native SWC cannot load because of shared-library compatibility. `npm run build` uses Webpack because Next.js requires native bindings for Turbopack when only WASM bindings are available. This workaround does not replace verifying the build on the target Linux/Node environment.
 
-1. Build in the existing cPanel Linux Node.js `22.23.5` environment, or another verified Linux environment—not on Windows. From the application root, run `npm ci`, configure the approved TEST project's `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, and `NEXT_PUBLIC_SITE_URL=https://staging.adebolacollege.org`, then run `npm test` and `npm run build`.
+1. Build in the existing cPanel Linux Node.js `22.23.5` environment, or another verified Linux environment—not on Windows. From the application root, run `npm ci`, configure the approved TEST project's `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, and `APP_SITE_URL=https://staging.adebolacollege.org`, then run `npm test` and `npm run build`.
 2. Package the successful Linux production build with the app runtime files, `public`, `.next` production output, `proxy.js`, `utils`, `package.json`, `package-lock.json`, `next.config.mjs`, `server.js`, and safe configuration/documentation. Exclude `.env.local`, every other private `.env` file, `node_modules`, `.git`, local caches, test/maintenance artifacts, and unrelated projects. Keep the output folder outside this application directory.
 3. In cPanel **Setup Node.js App**, select Node.js `22.23.5`, Production mode, application root `adebola-staging`, application URL `staging.adebolacollege.org`, and startup file `server.js`.
-4. Upload the deployment archive to the application root and extract its contents directly there. Use cPanel's production dependency installation (`npm ci --omit=dev`) and set the staging environment variables in the Node.js application settings. Set the public Supabase URL/key to the approved TEST project; set `NEXT_PUBLIC_SITE_URL` to the staging origin; set the TEST `SUPABASE_SERVICE_ROLE_KEY` only as a server-side environment variable. Do not configure production Supabase credentials on staging.
+4. Upload the deployment archive to the application root and extract its contents directly there. Use cPanel's production dependency installation (`npm ci --omit=dev`) and set the staging environment variables in the Node.js application settings. Set the public Supabase URL/key to the approved TEST project; set `APP_SITE_URL` to the staging origin; set the TEST `SUPABASE_SERVICE_ROLE_KEY` only as a server-side environment variable. Do not configure production Supabase credentials on staging.
 5. Restart the application and verify public pages, Supabase login/invitation redirects, role-restricted Admin/Student routes, and Supabase Storage flows. Configure the TEST Supabase Auth email provider and allow-list the staging origin and required callback routes before email-flow testing.
 
 This project uses the normal Next.js production build and the Passenger `server.js` entry; standalone output is not enabled. Passenger must provide `PORT`; the server validates and listens on that value. Do not set a fixed port. No cPanel deployment, DNS change, or database operation is performed by these instructions.

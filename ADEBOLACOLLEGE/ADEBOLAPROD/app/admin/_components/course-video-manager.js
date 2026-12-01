@@ -69,6 +69,7 @@ export default function CourseVideoManager({ course, onSaved, onClose }) {
     setMessage('');
     setProgress(0);
     let uploadedPath = '';
+    let uploadConfirmed = false;
     try {
       const safeName = file.name.replace(/[^A-Za-z0-9._-]/g, '_').slice(-150);
       const uniqueName = crypto.randomUUID() + '-' + safeName;
@@ -94,7 +95,10 @@ export default function CourseVideoManager({ course, onSaved, onClose }) {
             if (event.lengthComputable) setProgress(Math.round((event.loaded / event.total) * 100));
           };
           xhr.onload = () => {
-            if (xhr.status >= 200 && xhr.status < 300) resolve();
+            if (xhr.status >= 200 && xhr.status < 300) {
+              uploadConfirmed = true;
+              resolve();
+            }
             else {
               let detail = 'Storage returned HTTP ' + xhr.status + '.';
               try {
@@ -104,7 +108,7 @@ export default function CourseVideoManager({ course, onSaved, onClose }) {
               reject(new Error(detail));
             }
           };
-          xhr.onerror = () => reject(new Error('The video upload could not reach Supabase Storage.'));
+          xhr.onerror = () => reject(new Error('The video upload could not reach Supabase Storage. No response was received, so the app could not confirm whether the object was stored. Check the Storage bucket before retrying.'));
           xhr.send(file);
         } catch (uploadError) {
           reject(uploadError);
@@ -121,7 +125,7 @@ export default function CourseVideoManager({ course, onSaved, onClose }) {
       await onSaved?.();
       onClose?.();
     } catch (uploadError) {
-      if (uploadedPath) {
+      if (uploadedPath && uploadConfirmed) {
         const { error: removeError } = await createClient().storage.from('course-videos').remove([uploadedPath]);
         if (removeError) setError((uploadError instanceof Error ? uploadError.message : 'Upload failed.') + ' Cleanup failed: ' + removeError.message);
         else setError(uploadError instanceof Error ? uploadError.message : 'Unable to upload the course video.');
@@ -157,7 +161,7 @@ export default function CourseVideoManager({ course, onSaved, onClose }) {
   return (
     <section className="admin-panel course-video-manager">
       <div className="panel-heading">
-        <div><h2>Course video</h2><p>One private MP4 video for this course. Maximum file size: 250 MB. Learners need active course access.</p></div>
+        <div><h2>Course video</h2><p>One private MP4 video for this course. Maximum file size: 50 MB. Learners need active course access.</p></div>
       </div>
       {error && <p className="field-error" role="alert">{error}</p>}
       {message && <p className="admin-info-callout" role="status">{message}</p>}
@@ -169,7 +173,7 @@ export default function CourseVideoManager({ course, onSaved, onClose }) {
         <p className="admin-form-note">No video is attached to this course yet.</p>
       )}
       <div className="admin-form">
-        <label>Choose an MP4 video (up to 250 MB)
+        <label>Choose an MP4 video (up to 50 MB)
           <input type="file" accept="video/mp4,.mp4" onChange={chooseFile} disabled={busy} />
         </label>
         {file && <p className="field-hint">Selected: {file.name} · {(file.size / (1024 * 1024)).toFixed(1)} MB / {(MAX_COURSE_VIDEO_BYTES / (1024 * 1024)).toFixed(0)} MB</p>}

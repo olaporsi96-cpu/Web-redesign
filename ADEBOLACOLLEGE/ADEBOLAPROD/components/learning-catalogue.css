@@ -90,3 +90,245 @@
 .catalogue-open-button:disabled { opacity: 1; cursor: not-allowed; }
 .lesson-private-pdf, .lesson-private-video { width: 100%; min-height: min(75vh, 800px); border: 0; background: #fff; }
 .lesson-private-video { min-height: 0; max-height: 75vh; }
+
+
+/* Responsive bank-transfer checkout form. Keep this scoped to the public
+   catalogue so it does not depend on the private Admin dashboard stylesheet. */
+.catalogue-order-backdrop {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: clamp(0.65rem, 2.5vw, 1.5rem);
+}
+.catalogue-order-dialog {
+  box-sizing: border-box;
+  width: min(640px, 100%);
+  max-width: 100%;
+  max-height: min(92vh, 920px);
+  max-height: min(92dvh, 920px);
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: clamp(1rem, 3.5vw, 1.65rem);
+}
+.catalogue-order-dialog *,
+.catalogue-order-dialog *::before,
+.catalogue-order-dialog *::after {
+  box-sizing: border-box;
+}
+.catalogue-order-dialog > p {
+  margin: 0.65rem 0 1.15rem;
+  line-height: 1.65;
+}
+.catalogue-order-dialog .checkout-form {
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  gap: 1.1rem;
+  margin: 1.15rem 0 0;
+  padding: 0;
+}
+.catalogue-order-dialog .checkout-mode-options {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  margin: 0 0 0.25rem;
+  padding: 0.75rem 0.9rem 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.catalogue-order-dialog .checkout-mode-options legend {
+  margin-left: 0.15rem;
+  padding: 0 0.4rem;
+  color: var(--navy);
+  font-size: 0.8rem;
+  font-weight: 800;
+}
+.checkout-mode-options__choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.7rem;
+  min-width: 0;
+}
+.catalogue-order-dialog .checkout-mode-options__choices label {
+  display: flex;
+  min-width: 0;
+  min-height: 46px;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0.7rem 0.8rem;
+  border: 1px solid #dbe2ed;
+  border-radius: 9px;
+  color: #34425a;
+  background: #f8faff;
+  font-size: 0.82rem;
+  font-weight: 700;
+  line-height: 1.35;
+  cursor: pointer;
+}
+.catalogue-order-dialog .checkout-mode-options__choices label.is-selected {
+  border-color: #4269c8;
+  color: #173c8c;
+  background: #eef3ff;
+}
+.catalogue-order-dialog .checkout-mode-options__choices input[type="radio"] {
+  flex: 0 0 1rem;
+  width: 1rem;
+  min-width: 1rem;
+  min-height: 1rem;
+  height: 1rem;
+  margin: 0;
+  accent-color: var(--blue);
+}
+.checkout-field-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  min-width: 0;
+}
+.catalogue-order-dialog .checkout-field {
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  gap: 0.45rem;
+  margin: 0;
+  color: var(--text);
+  font-size: 0.82rem;
+  font-weight: 750;
+  line-height: 1.45;
+}
+.catalogue-order-dialog .checkout-field > span {
+  display: block;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.catalogue-order-dialog .checkout-field small {
+  display: block;
+  margin-top: 0.12rem;
+  color: var(--muted);
+  font-size: 0.74rem;
+  font-weight: 500;
+}
+.catalogue-order-dialog .checkout-field input:not([type="file"]) {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 46px;
+  margin: 0;
+  padding: 0.7rem 0.8rem;
+  border: 1px solid #cbd5e3;
+  border-radius: 9px;
+  color: #17243b;
+  background: #fff;
+  font: inherit;
+  font-size: 0.9rem;
+  line-height: 1.35;
+}
+.catalogue-order-dialog .checkout-field input:not([type="file"]):focus {
+  border-color: #4269c8;
+  outline: 3px solid rgba(66, 105, 200, 0.16);
+  outline-offset: 1px;
+}
+.catalogue-order-dialog .checkout-file-input {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  margin: 0;
+  padding: 0.45rem;
+  border: 1px dashed #b6c3d7;
+  border-radius: 9px;
+  color: #34425a;
+  background: #f8faff;
+  font-size: 0.82rem;
+}
+.checkout-student-note,
+.checkout-help,
+.checkout-note {
+  margin: 0;
+  min-width: 0;
+  color: #58677f;
+  font-size: 0.78rem;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.checkout-student-note {
+  padding: 0.8rem 0.9rem;
+  border: 1px solid #dbe4f2;
+  border-radius: 9px;
+  background: #f7f9fd;
+}
+.checkout-student-note a {
+  color: #204a9c;
+  font-weight: 800;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+.checkout-note {
+  padding: 0.85rem 0.95rem;
+  border-radius: 9px;
+  color: #52617a;
+  background: #f1f5fb;
+}
+.checkout-actions {
+  display: flex;
+  justify-content: flex-end;
+  width: 100%;
+  min-width: 0;
+  margin-top: 0.1rem;
+}
+.checkout-actions .admin-button {
+  width: min(220px, 100%);
+  min-height: 48px;
+  font-size: 0.95rem;
+}
+.catalogue-order-dialog .field-error {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 640px) {
+  .catalogue-order-backdrop {
+    place-items: center;
+    padding: 0.55rem;
+  }
+  .catalogue-order-dialog {
+    width: 100%;
+    max-height: 94vh;
+    max-height: 94dvh;
+    padding: 1.1rem 0.95rem;
+    border-radius: 14px;
+  }
+  .catalogue-order-dialog h2 {
+    max-width: calc(100% - 2rem);
+    font-size: 1.12rem;
+    line-height: 1.35;
+  }
+  .catalogue-order-dialog .checkout-form {
+    gap: 0.9rem;
+  }
+  .checkout-mode-options__choices,
+  .checkout-field-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.65rem;
+  }
+  .catalogue-order-dialog .checkout-mode-options {
+    padding: 0.65rem 0.7rem 0.75rem;
+    margin-bottom: 0.1rem;
+  }
+  .catalogue-order-dialog .checkout-mode-options__choices label {
+    min-height: 44px;
+    padding: 0.65rem 0.75rem;
+  }
+  .catalogue-order-dialog .checkout-field input:not([type="file"]) {
+    min-height: 48px;
+    font-size: 16px;
+  }
+  .checkout-actions {
+    justify-content: stretch;
+  }
+  .checkout-actions .admin-button {
+    width: 100%;
+  }
+}
