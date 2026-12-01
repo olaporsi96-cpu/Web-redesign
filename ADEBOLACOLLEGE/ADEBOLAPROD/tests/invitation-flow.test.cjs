@@ -24,14 +24,14 @@ test('partial invite persistence is returned as failure and blocks a second subm
   );
   assert.match(accountEmailHelper, /invitationCreated: true/);
   assert.match(accountEmailHelper, /The invitation exists, but the account record could not be saved/);
-  assert.match(accountEmailHelper, /if\\s*\\(onGenerated\\)/);
-  assert.match(studentActions, /onGenerated: async \\(userId\\)/);
-  assert.match(subAdminActions, /onGenerated: async \\(userId\\)/);
+  assert.match(accountEmailHelper, /if\s*\(onGenerated\)/);
+  assert.match(studentActions, /onGenerated:\s*async\s*\(userId\)/);
+  assert.match(subAdminActions, /onGenerated:\s*async\s*\(userId\)/);
 
   const studentForm = fs.readFileSync(path.join(appRoot, 'students', 'page.js'), 'utf8');
   const subAdminForm = fs.readFileSync(path.join(appRoot, 'users', 'page.js'), 'utf8');
-  assert.match(studentForm, /response\\.rateLimited \\|\\| response\\.invitationCreated/);
-  assert.match(subAdminForm, /response\\.invitationCreated/);
+  assert.match(studentForm, /response\.rateLimited\s*\|\|\s*response\.invitationCreated/);
+  assert.match(subAdminForm, /response\.invitationCreated/);
 });
 
 test('student and Sub-Admin invitation screens do not display TEST-only email warnings', () => {
