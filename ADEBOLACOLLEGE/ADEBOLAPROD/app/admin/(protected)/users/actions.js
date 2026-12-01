@@ -4,14 +4,12 @@ import 'server-only';
 import { createClient as createSupabaseClient } from '@supabase/supabase-js';
 import { createClient } from '../../../../utils/supabase/server';
 import adminAuthorization from '../../../../utils/admin-authorization.cjs';
-import invitationRedirect from '../../../../utils/invitation-redirect.cjs';
 import invitationErrors from '../../../../utils/invitation-error.cjs';
 import accountEmailState from '../../../../utils/auth-account-state.cjs';
 import accountArchiving from '../../../../utils/account-archiving.cjs';
-import { resendPendingAccountActivation } from '../../../../utils/pending-invitation-email';
+import { sendAccountActionEmail } from '../../../../utils/account-action-email';
 
 const { isAdminEnabledProfile, isMainAdminProfile } = adminAuthorization;
-const { createInvitationRedirect } = invitationRedirect;
 const { invitationFailure } = invitationErrors;
 const { getAccountEmailAction } = accountEmailState;
 const { profileSelectColumns, isAccountArchivingEnabled } = accountArchiving;
@@ -139,32 +137,25 @@ export async function inviteSubAdmin({ name, email, permissions }) {
     }
 
     const authAdmin = getAuthAdminClient();
-    const redirectTo = createInvitationRedirect(
-      process.env.APP_SITE_URL,
-      '/auth/confirm?next=accept-subadmin',
-    );
-    const { data, error } = await authAdmin.auth.admin.inviteUserByEmail(email.trim(), {
-      data: { name: name.trim() },
-      redirectTo,
+    return sendAccountActionEmail({
+      authAdmin,
+      email: email.trim(),
+      displayName: name.trim(),
+      accountLabel: 'Sub-Admin',
+      next: 'accept-subadmin',
+      flow: 'invite',
+      userData: { name: name.trim() },
+      onGenerated: async (userId) => {
+        const { error: assignmentError } = await supabase.rpc('assign_sub_admin', {
+          target_user_id: userId,
+          target_display_name: name.trim(),
+          assigned_permissions: [...new Set(permissions)],
+        });
+        return assignmentError
+          ? { ok: false, error: `The invitation was created, but the Sub-Admin profile and permissions could not be saved: ${assignmentError.message}` }
+          : { ok: true };
+      },
     });
-    if (error) return invitationFailure(error, 'Sub-Admin');
-    if (!data.user?.id) throw new Error('The invitation did not return a user identifier.');
-
-    const { error: assignmentError } = await supabase.rpc('assign_sub_admin', {
-      target_user_id: data.user.id,
-      target_display_name: name.trim(),
-      assigned_permissions: [...new Set(permissions)],
-    });
-
-    if (assignmentError) {
-      return {
-        ok: false,
-        invitationCreated: true,
-        error: `Supabase accepted the invitation, but the Sub-Admin profile and permissions could not be saved: ${assignmentError.message}. No account was deleted. Do not retry with this email; ask an administrator to reconcile this pending account.`,
-      };
-    }
-
-    return { ok: true };
   } catch (error) {
     return invitationFailure(error, 'Sub-Admin');
   }
@@ -234,31 +225,27 @@ export async function sendSubAdminAccessEmail(id) {
     const authAdmin = getAuthAdminClient();
     const { data, error } = await authAdmin.auth.admin.getUserById(id);
     if (error) throw new Error(`Unable to check the Sub-Admin Auth account: ${error.message}`);
-    const emailAction = getAccountEmailAction(data.user);
     if (data.user.email?.toLowerCase() !== profile.email.toLowerCase()) {
       return { ok: false, error: 'The Auth account email does not match this Sub-Admin profile. No email was sent.' };
     }
-    if (emailAction === 'pending-invitation' || emailAction === 'unconfirmed') {
-      return resendPendingAccountActivation({
-        authAdmin,
-        email: data.user.email,
-        displayName: profile.display_name,
-        accountLabel: 'Sub-Admin',
-        expectedUserId: id,
-        next: 'accept-subadmin',
-      });
-    }
-    if (emailAction !== 'password-recovery' || data.user.email?.toLowerCase() !== profile.email.toLowerCase()) {
-      return { ok: false, error: 'The Auth account could not be safely matched to this Sub-Admin profile.' };
-    }
 
-    const redirectTo = createInvitationRedirect(
-      process.env.APP_SITE_URL,
-      '/admin/password-recovery?next=subadmin',
-    );
-    const { error: resetError } = await supabase.auth.resetPasswordForEmail(data.user.email, { redirectTo });
-    if (resetError) return invitationErrors.recoveryEmailFailure(resetError);
-    return { ok: true };
+    const emailAction = getAccountEmailAction(data.user);
+    const flow = emailAction === 'pending-invitation' || emailAction === 'unconfirmed'
+      ? 'magiclink'
+      : emailAction === 'password-recovery'
+        ? 'recovery'
+        : null;
+    if (!flow) return { ok: false, error: 'The Sub-Admin Auth account state could not be safely verified.' };
+
+    return sendAccountActionEmail({
+      authAdmin,
+      email: data.user.email,
+      displayName: profile.display_name,
+      accountLabel: 'Sub-Admin',
+      expectedUserId: id,
+      next: flow === 'recovery' ? 'subadmin' : 'accept-subadmin',
+      flow,
+    });
   } catch (error) {
     return invitationErrors.recoveryEmailFailure(error);
   }
