@@ -622,6 +622,8 @@ browserTest('public navigation, dropdowns, mobile menu, homepage logo, and Admis
 });
 
 browserTest('E-Learning course purchase is spaced and responsive without submitting a payment', async () => {
+  await setViewport(viewports[0]);
+  await navigate('/e-learning');
   const purchase = await evaluate(`(() => {
     const card = document.querySelector('.catalogue-demo-card');
     return {
