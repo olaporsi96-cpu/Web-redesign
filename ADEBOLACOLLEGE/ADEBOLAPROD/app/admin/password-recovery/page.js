@@ -6,35 +6,73 @@ import { useEffect, useState } from 'react';
 import { createClient } from '../../../utils/supabase/client';
 
 export default function PasswordRecoveryPage() {
-  const [state, setState] = useState('request');
+  const [state, setState] = useState('checking');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');
   const [error, setError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [accountTarget, setAccountTarget] = useState('student');
 
   useEffect(() => {
+    let active = true;
     const hashParams = new URLSearchParams(window.location.hash.slice(1));
     const queryParams = new URLSearchParams(window.location.search);
+    const target = queryParams.get('next');
+    const requestedReset = queryParams.get('mode') === 'reset'
+      || hashParams.get('type') === 'recovery'
+      || queryParams.get('type') === 'recovery';
     const hasRecoveryError = hashParams.has('error') || queryParams.has('error');
-    const recoveryLink = hashParams.get('type') === 'recovery';
+
+    if (target === 'subadmin' || target === 'student') {
+      setAccountTarget(target);
+    }
+
+    let supabase;
+    let subscription;
+    try {
+      supabase = createClient();
+      const listener = supabase.auth.onAuthStateChange((event) => {
+        if (event === 'PASSWORD_RECOVERY' && active) {
+          setState('reset');
+          setError('');
+        }
+      });
+      subscription = listener.data.subscription;
+    } catch (clientError) {
+      setError(clientError instanceof Error ? clientError.message : 'Supabase authentication is not configured.');
+      setState('invalid');
+      return () => { active = false; };
+    }
+
     if (hasRecoveryError) {
       setState('invalid');
-      setError(hashParams.get('error_description') || queryParams.get('error_description') || '');
-    } else if (recoveryLink) {
-      setState('reset');
-    }
-
-    try {
-      const supabase = createClient();
-      const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
-        if (event === 'PASSWORD_RECOVERY') setState('reset');
+      setError(hashParams.get('error_description') || queryParams.get('error_description') || 'This password-reset link is invalid or expired.');
+    } else if (requestedReset) {
+      // Never show the password form just because the URL contains mode=reset.
+      // The preceding confirmation page must have exchanged the one-time token
+      // and created a valid Supabase session in this browser.
+      supabase.auth.getUser().then(({ data, error: authError }) => {
+        if (!active) return;
+        if (authError || !data?.user) {
+          setState('invalid');
+          setError('Your password-reset session is missing or expired. Ask the Main Admin to send a fresh account email.');
+          return;
+        }
+        setState('reset');
+      }).catch((authError) => {
+        if (!active) return;
+        setState('invalid');
+        setError(authError instanceof Error ? authError.message : 'Unable to verify your password-reset session.');
       });
-
-      return () => subscription.unsubscribe();
-    } catch (error) {
-      setError(error instanceof Error ? error.message : 'Supabase authentication is not configured.');
+    } else {
+      setState('request');
     }
+
+    return () => {
+      active = false;
+      subscription?.unsubscribe();
+    };
   }, []);
 
   async function requestReset(event) {
@@ -43,8 +81,9 @@ export default function PasswordRecoveryPage() {
     setIsSubmitting(true);
     try {
       const supabase = createClient();
+      const target = accountTarget === 'subadmin' ? 'subadmin' : 'student';
       const { error: resetError } = await supabase.auth.resetPasswordForEmail(email, {
-        redirectTo: `${window.location.origin}/admin/password-recovery`,
+        redirectTo: `${window.location.origin}/admin/password-recovery?next=${target}&mode=reset`,
       });
       if (resetError) {
         setError(resetError.message);
@@ -73,6 +112,13 @@ export default function PasswordRecoveryPage() {
     setIsSubmitting(true);
     try {
       const supabase = createClient();
+      const { data: { user }, error: sessionError } = await supabase.auth.getUser();
+      if (sessionError || !user) {
+        setState('invalid');
+        setError('Your password-reset session has expired. Ask the Main Admin to send a fresh account email.');
+        return;
+      }
+
       const { error: updateError } = await supabase.auth.updateUser({ password });
       if (updateError) {
         setError(updateError.message);
@@ -95,13 +141,20 @@ export default function PasswordRecoveryPage() {
     }
   }
 
+  const signInHref = accountTarget === 'subadmin' ? '/admin/login/sub-admin' : '/student/login';
+  const accountLabel = accountTarget === 'subadmin' ? 'Sub-Admin' : 'Student';
+
   return (
     <div className="admin-access-page">
       <section className="admin-auth-card">
         <Image src="/images/NewPics/Pix25-SchoolLogo.jpg" alt="Adebola College crest" width={90} height={92} />
         <span className="admin-auth-label">ACCOUNT SECURITY</span>
-        <h1>Password recovery</h1>
-        <p>Request a verified password-reset email or complete a reset from a valid Supabase recovery link.</p>
+        <h1>{state === 'reset' ? 'Set a new password' : state === 'updated' ? 'Password updated' : 'Password recovery'}</h1>
+        <p>{state === 'reset'
+          ? `Choose a new password for your ${accountLabel} account.`
+          : 'Request a verified password-reset email or complete a reset from a valid one-time recovery link.'}</p>
+
+        {state === 'checking' && <p role="status">Verifying your password-reset session…</p>}
 
         {state === 'request' && (
           <form className="admin-auth-form" onSubmit={requestReset}>
@@ -134,11 +187,11 @@ export default function PasswordRecoveryPage() {
           <form className="admin-auth-form" onSubmit={updatePassword}>
             <label>
               New password
-              <input type="password" autoComplete="new-password" required value={password} onChange={(event) => setPassword(event.target.value)} />
+              <input type="password" autoComplete="new-password" minLength={8} required value={password} onChange={(event) => setPassword(event.target.value)} />
             </label>
             <label>
               Confirm new password
-              <input type="password" autoComplete="new-password" required value={confirmation} onChange={(event) => setConfirmation(event.target.value)} />
+              <input type="password" autoComplete="new-password" minLength={8} required value={confirmation} onChange={(event) => setConfirmation(event.target.value)} />
             </label>
             {error && <p className="admin-auth-error" role="alert">{error}</p>}
             <button className="admin-button button-primary" type="submit" disabled={isSubmitting}>
@@ -151,12 +204,13 @@ export default function PasswordRecoveryPage() {
           <div className="admin-auth-state" role="status">
             <strong>Password updated</strong>
             <p>You can now sign in with your new password.</p>
+            <Link className="admin-auth-link" href={signInHref}>Continue to {accountLabel} sign in</Link>
           </div>
         )}
 
         <Link className="admin-auth-link" href="/admin/login/main">Main Admin sign in</Link>
-        <Link className="admin-auth-link" href="/admin/login/sub-admin">Sub-Admin sign in</Link>
-        <Link className="admin-auth-link" href="/student/login">Student sign in</Link>
+        {accountTarget !== 'subadmin' && <Link className="admin-auth-link" href="/admin/login/sub-admin">Sub-Admin sign in</Link>}
+        {accountTarget !== 'student' && <Link className="admin-auth-link" href="/student/login">Student sign in</Link>}
       </section>
     </div>
   );
