@@ -118,7 +118,7 @@ export async function inviteStudent({ name, studentNumber, email }) {
   if (typeof studentNumber !== 'string' || !studentNumber.trim() || studentNumber.trim().length > 50) {
     return { ok: false, error: 'Enter a student number of 1 to 50 characters.' };
   }
-  if (typeof email !== 'string' || email.trim().length > 254 || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email.trim())) {
+  if (typeof email !== 'string' || email.trim().length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
     return { ok: false, error: 'Enter a valid email address.' };
   }
 
