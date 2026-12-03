@@ -5,6 +5,7 @@ import { PageHeading, RetryState, Toast } from '../../_components/admin-ui';
 import { courseCategories } from '../../_components/course-form';
 import { loadCatalogueSettings, saveCatalogueSettingsAction } from '../catalogue-actions';
 import { loadStandardizedExamPrices, saveStandardizedExamPrices } from './exam-pricing-actions';
+import { useAdmin } from '../../admin-provider';
 
 const emptyCategories = courseCategories.map((category) => ({
   category, codePrefix: '', codeStart: '', codeEnd: '',
@@ -15,6 +16,8 @@ export default function SettingsPage() {
   const [payments, setPayments] = useState({ bankName: '', accountName: '', accountNumber: '', accountType: '' });
   const [examPrices, setExamPrices] = useState({ waec: '60000', neco: '60000', kwaraBece: '40000' });
   const [examSaving, setExamSaving] = useState(false);
+  const [examLoadError, setExamLoadError] = useState('');
+  const { adminProfile } = useAdmin();
   const [error, setError] = useState('');
   const [loadError, setLoadError] = useState('');
   const [loading, setLoading] = useState(true);
@@ -25,14 +28,20 @@ export default function SettingsPage() {
     setLoading(true);
     setLoadError('');
     try {
-      const [result, examResult] = await Promise.all([loadCatalogueSettings(), loadStandardizedExamPrices()]);
+      const result = await loadCatalogueSettings();
       if (!result.ok) throw new Error(result.error);
-      if (!examResult.ok) throw new Error(examResult.error);
-      setExamPrices({
-        waec: String(examResult.data.waec_price),
-        neco: String(examResult.data.neco_price),
-        kwaraBece: String(examResult.data.kwara_bece_price),
-      });
+      if (adminProfile.role === 'main_admin') {
+        const examResult = await loadStandardizedExamPrices();
+        if (!examResult.ok) setExamLoadError(examResult.error);
+        else {
+          setExamLoadError('');
+          setExamPrices({
+            waec: String(examResult.data.waec_price),
+            neco: String(examResult.data.neco_price),
+            kwaraBece: String(examResult.data.kwara_bece_price),
+          });
+        }
+      }
       setSettings(emptyCategories.map((item) => {
         const saved = result.data.categories.find((entry) => entry.category === item.category);
         return saved ? {
@@ -152,11 +161,12 @@ export default function SettingsPage() {
         </section>
       )}
 
-        <section className="admin-panel catalogue-settings-panel">
+        {adminProfile.role === 'main_admin' && <section className="admin-panel catalogue-settings-panel">
           <form className="admin-form" onSubmit={submitExamPrices}>
             <fieldset className="catalogue-setting-card">
               <legend>Standardized examination fees</legend>
               <p className="field-hint">These prices are saved in Supabase and displayed on the Admissions page. Only the enabled Main Admin can change them.</p>
+              {examLoadError && <p className="field-error" role="alert">{examLoadError} Refresh this page before editing; saved values have not been loaded.</p>}
               <label>WAEC registration fee (₦)
                 <input type="number" min="0" step="1" inputMode="numeric" required value={examPrices.waec} onChange={(event) => setExamPrices({ ...examPrices, waec: event.target.value })} />
               </label>
@@ -167,11 +177,11 @@ export default function SettingsPage() {
                 <input type="number" min="0" step="1" inputMode="numeric" required value={examPrices.kwaraBece} onChange={(event) => setExamPrices({ ...examPrices, kwaraBece: event.target.value })} />
               </label>
               <div className="dialog-actions">
-                <button type="submit" className="admin-button button-primary" disabled={examSaving}>{examSaving ? 'Saving fees…' : 'Save examination fees'}</button>
+                <button type="submit" className="admin-button button-primary" disabled={examSaving || Boolean(examLoadError)}>{examSaving ? 'Saving fees…' : 'Save examination fees'}</button>
               </div>
             </fieldset>
           </form>
-        </section>
+        </section>}
 
       <Toast message={toast} onDismiss={() => setToast('')} />
     </>
