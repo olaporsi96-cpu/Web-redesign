@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/adebola-github-build
+      - release/adebola-final-dec-2026
   workflow_dispatch:
 
 permissions:
