@@ -13,10 +13,12 @@ test('Admissions page includes the supplied admission, sample-paper and CBT fact
     'Which year groups are listed for admission?',
     'Which sample entrance examination papers are available?',
     'Which computer-based examinations does the College facilitate?',
-    'The supplied Admissions information lists the JAMB enrollment registration fee as #40,000',
+    'JAMB registration is completed independently by the student. The current WAEC, NECO, and Kwara State BECE fees are displayed in the standardized examination registration section.',
     'The supplied Admissions information lists GTB Bank, account number 0008456903',
-    'contactus@adebola.org',
+    'contactus@adebolacollege.org',
     'Frequently asked questions',
+    'StandardizedExamForms',
+    'waec_price, neco_price, kwara_bece_price',
   ]) {
     assert.ok(page.includes(text), `Admissions content must include: ${text}`);
   }
