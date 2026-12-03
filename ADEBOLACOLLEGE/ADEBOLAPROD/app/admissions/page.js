@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import ContactEmailLink from '../../components/contact-email-link';
+import { createClient } from '../../utils/supabase/server';
 
 const entrancePapers = [
   { title: 'JSS1 English', file: 'JSS1-EntranceExam-English.pdf' },
@@ -53,16 +54,27 @@ const admissionQuestions = [
   {
     id: 'faq-cbt-fees',
     question: 'What are the listed JAMB and WAEC registration fees?',
-    answer: 'The supplied Admissions information lists the JAMB enrollment registration fee as #40,000 and the WAEC enrollment form registration fee as #30,000.',
+    answer: 'JAMB registration is completed independently by the student. The current WAEC, NECO, and Kwara State BECE fees are displayed in the standardized examination registration section.',
   },
   {
     id: 'faq-cbt-payment',
     question: 'Where should CBT examination fees be paid and where should proof be sent?',
-    answer: 'The supplied Admissions information lists GTB Bank, account number 0008456903. Proof of payment should be sent to contactus@adebola.org.',
+    answer: 'The supplied Admissions information lists GTB Bank, account number 0008456903. Proof of payment should be sent to contactus@adebolacollege.org.',
   },
 ];
 
-export default function AdmissionsPage() {
+export default async function AdmissionsPage() {
+  const supabase = await createClient();
+  const { data: examPrices } = await supabase
+    .from('standardized_exam_prices')
+    .select('waec_price, neco_price, kwara_bece_price')
+    .eq('id', true)
+    .maybeSingle();
+  const formatFee = (value) => `₦${Number(value ?? 0).toLocaleString('en-NG')}`;
+  const waecFee = examPrices?.waec_price ?? 60000;
+  const necoFee = examPrices?.neco_price ?? 60000;
+  const kwaraBeceFee = examPrices?.kwara_bece_price ?? 40000;
+
   return (
     <>
       <section className="page-hero page-hero-compact">
@@ -146,8 +158,10 @@ export default function AdmissionsPage() {
             <span className="eyebrow eyebrow-light">CBT exam registration</span>
             <h2>Computer-Based Testing</h2>
             <p>Adebola College facilitates Computer-Based Testing (CBT) for examination bodies such as JAMB and WAEC.</p>
-            <p>JAMB Enrollment (Registration Fee - #40,000)</p>
-            <p>WAEC Enrollment Form (Registration Fee - #30,000)</p>
+            <p>JAMB Enrollment (Independent Registration)</p>
+            <p>WAEC Enrollment Form (Registration Fee - {formatFee(waecFee)})</p>
+            <p>NECO Enrollment Form (Registration Fee - {formatFee(necoFee)})</p>
+            <p>Kwara State Basic Education Certificate Examination (BECE) (Registration Fee - {formatFee(kwaraBeceFee)})</p>
           </div>
           <div className="info-panel info-panel-light">
             <span className="eyebrow">CBT examination fees</span>
