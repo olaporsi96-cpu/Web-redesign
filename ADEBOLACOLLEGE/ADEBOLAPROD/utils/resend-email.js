@@ -1,6 +1,6 @@
 import 'server-only';
 
-export async function sendResendEmail({ to, subject, text, html, replyTo }) {
+export async function sendResendEmail({ to, subject, text, html, replyTo, attachments }) {
   const apiKey = process.env.RESEND_API_KEY;
   const from = process.env.CONTACT_FROM_EMAIL;
   if (!apiKey || !from) {
@@ -21,7 +21,7 @@ export async function sendResendEmail({ to, subject, text, html, replyTo }) {
         Authorization: `Bearer ${apiKey}`,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ from, to: [to], subject, text, ...(html ? { html } : {}), ...(replyTo ? { reply_to: replyTo } : {}) }),
+      body: JSON.stringify({ from, to: [to], subject, text, ...(html ? { html } : {}), ...(replyTo ? { reply_to: replyTo } : {}), ...(Array.isArray(attachments) && attachments.length ? { attachments } : {}) }),
       cache: 'no-store',
     });
   } catch (error) {
