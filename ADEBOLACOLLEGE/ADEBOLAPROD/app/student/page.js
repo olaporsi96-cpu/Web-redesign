@@ -57,6 +57,13 @@ export default async function StudentDashboardPage() {
       </div>
       <section className="student-dashboard-panel">
         <div>
+          <h2>E-Learning courses</h2>
+          <p>Browse courses, submit your payment proof, and check Admin payment decisions.</p>
+        </div>
+        <Link className="result-button result-button-primary" href="/e-learning#platform">Browse / Buy Courses</Link>
+      </section>
+      <section className="student-dashboard-panel">
+        <div>
           <h2>Examination results</h2>
           <p>{count ? 'Your released results are ready to view or print.' : 'No released results are available yet.'}</p>
         </div>
