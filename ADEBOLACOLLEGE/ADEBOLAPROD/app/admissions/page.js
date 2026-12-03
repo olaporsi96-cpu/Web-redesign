@@ -170,7 +170,7 @@ export default async function AdmissionsPage() {
             <p>Bank: GTB Bank</p>
             <p>Account #: 0008456903</p>
             <p>Send proof of payment to <a href="mailto:contactus@adebolacollege.org">contactus@adebolacollege.org</a>.</p>
-            <p>For additional information about CBT examination registration, contact the College at contactus@adebola.org.</p>
+            <p>For additional information about CBT examination registration, contact the College at contactus@adebolacollege.org.</p>
           </div>
         </div>
       </section>
