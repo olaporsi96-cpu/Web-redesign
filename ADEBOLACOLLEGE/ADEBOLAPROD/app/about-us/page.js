@@ -154,7 +154,7 @@ export default function AboutPage() {
           <div className="contact-card contact-card-emphasis">
             <h3>Contact the College</h3>
             <p>Ask about employment enquiries and current opportunities.</p>
-            <ContactEmailLink className="text-link">Contact the College <span aria-hidden="true">→</span></ContactEmailLink>
+            <Link href="/contact-us" className="text-link">Contact the College <span aria-hidden="true">→</span></Link>
           </div>
         </div>
       </section>
