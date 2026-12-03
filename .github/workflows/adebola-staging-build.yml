@@ -54,11 +54,12 @@ jobs:
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.ADEBOLA_STAGING_SUPABASE_URL }}
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.ADEBOLA_STAGING_SUPABASE_PUBLISHABLE_KEY }}
-          NEXT_PUBLIC_SITE_URL: https://staging.adebolacollege.org
+          APP_SITE_URL: https://staging.adebolacollege.org
 
       - name: Run unit and browser acceptance tests
         env:
           PORT: '3000'
+          APP_SITE_URL: https://staging.adebolacollege.org
           BROWSER_TEST_BASE_URL: http://127.0.0.1:3000
           PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH: ${{ steps.chrome.outputs.chrome-path }}
         run: |

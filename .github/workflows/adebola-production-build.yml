@@ -3,7 +3,7 @@ name: Adebola College Production Build
 on:
   push:
     branches:
-      - feature/adebola-github-build
+      - main
   workflow_dispatch:
 
 permissions:
@@ -12,11 +12,9 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-
     defaults:
       run:
         working-directory: ADEBOLACOLLEGE/ADEBOLAPROD
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -54,11 +52,12 @@ jobs:
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.ADEBOLA_PRODUCTION_SUPABASE_URL }}
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.ADEBOLA_PRODUCTION_SUPABASE_PUBLISHABLE_KEY }}
-          NEXT_PUBLIC_SITE_URL: https://adebolacollege.org
+          APP_SITE_URL: https://adebolacollege.org
 
       - name: Run unit and browser acceptance tests
         env:
           PORT: '3000'
+          APP_SITE_URL: https://adebolacollege.org
           BROWSER_TEST_BASE_URL: http://127.0.0.1:3000
           PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH: ${{ steps.chrome.outputs.chrome-path }}
         run: |
@@ -70,7 +69,6 @@ jobs:
             wait "$server_pid" 2>/dev/null || true
           }
           trap cleanup EXIT
-
           ready=0
           for attempt in $(seq 1 45); do
             if curl --fail --silent "$BROWSER_TEST_BASE_URL/" >/dev/null; then
@@ -84,13 +82,11 @@ jobs:
             fi
             sleep 2
           done
-
           if [ "$ready" -ne 1 ]; then
             echo "::error::Production Next.js server did not become ready."
             cat "$RUNNER_TEMP/adebola-production-next.log"
             exit 1
           fi
-
           npm test
 
       - name: Verify build output
@@ -98,6 +94,9 @@ jobs:
 
       - name: Package production application
         run: |
+          set -euo pipefail
+          mkdir -p deployment/migrations
+          cp supabase/migrations/20261201000100_course_video_50mb_limit.sql deployment/migrations/
           tar -czf "$GITHUB_WORKSPACE/adebola-production-build.tar.gz" \
             --exclude=node_modules \
             --exclude=.git \
@@ -111,6 +110,9 @@ jobs:
             --exclude='.env*' \
             .
           test -s "$GITHUB_WORKSPACE/adebola-production-build.tar.gz"
+          tar -tzf "$GITHUB_WORKSPACE/adebola-production-build.tar.gz" > "$RUNNER_TEMP/adebola-package-files.txt"
+          grep -Fq './deployment/migrations/20261201000100_course_video_50mb_limit.sql' "$RUNNER_TEMP/adebola-package-files.txt"
+          grep -Eq '^\./\.next/BUILD_ID$' "$RUNNER_TEMP/adebola-package-files.txt"
 
       - name: Upload production package
         uses: actions/upload-artifact@v4

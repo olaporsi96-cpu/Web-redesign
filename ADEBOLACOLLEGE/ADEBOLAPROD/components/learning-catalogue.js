@@ -26,6 +26,7 @@ function formatPrice(value) {
 export default function LearningCatalogue({ courses, lessons, paymentSettings }) {
   const [category, setCategory] = useState('All categories');
   const [query, setQuery] = useState('');
+  const [showAllCourses, setShowAllCourses] = useState(false);
   const [selectedCourse, setSelectedCourse] = useState('');
   const [checkoutMode, setCheckoutMode] = useState('guest');
   const [checkoutModeLoading, setCheckoutModeLoading] = useState(false);
@@ -45,13 +46,15 @@ export default function LearningCatalogue({ courses, lessons, paymentSettings })
       try {
         const { data, error } = await createClient().auth.getUser();
         if (!active) return;
-        if (error) {
-          setMessage(`Unable to check your sign-in status: ${error.message}`);
-        } else {
+        if (!error) {
           setCheckoutMode(data.user ? 'student' : 'guest');
+        } else {
+          // A missing guest session is expected; leave checkout in guest mode.
+          setCheckoutMode('guest');
         }
-      } catch (error) {
-        if (active) setMessage(error instanceof Error ? error.message : 'Unable to check your sign-in status.');
+      } catch {
+        // Guest checkout must remain available when no Auth session exists.
+        if (active) setCheckoutMode('guest');
       } finally {
         if (active) setCheckoutModeLoading(false);
       }
@@ -67,6 +70,7 @@ export default function LearningCatalogue({ courses, lessons, paymentSettings })
       .toLowerCase().includes(query.trim().toLowerCase());
     return matchesCategory && matchesQuery;
   }), [category, courses, lessons, query]);
+  const visibleCourses = showAllCourses ? filteredCourses : filteredCourses.slice(0, 10);
 
   async function submit(event) {
     event.preventDefault();
@@ -79,9 +83,9 @@ export default function LearningCatalogue({ courses, lessons, paymentSettings })
     let uploadedStudentProofPath = '';
     try {
       const supabase = createClient();
-      const { data: { user }, error: authError } = await supabase.auth.getUser();
-      if (authError) throw new Error(`Unable to verify the current session: ${authError.message}`);
 
+      // Guest checkout is intentionally independent of Supabase Auth. Do not
+      // call auth.getUser() before the guest branch; guests have no session.
       if (checkoutMode === 'guest') {
         if (!proof) throw new Error('Attach a payment receipt to submit a guest order.');
         const mimeType = proofMimeType(proof);
@@ -112,6 +116,9 @@ export default function LearningCatalogue({ courses, lessons, paymentSettings })
         return;
       }
 
+      // Only the signed-in student path verifies an Auth session.
+      const { data: { user }, error: authError } = await supabase.auth.getUser();
+      if (authError) throw new Error(`Unable to verify the student session: ${authError.message}`);
       if (!user) throw new Error('Sign in with an active student account, or choose guest checkout.');
       if (!proof) throw new Error('Attach payment proof to submit as a student.');
       const mimeType = proofMimeType(proof);
@@ -187,7 +194,7 @@ export default function LearningCatalogue({ courses, lessons, paymentSettings })
 
       {filteredCourses.length ? (
         <div className="catalogue-demo-grid">
-          {filteredCourses.map((course) => {
+          {visibleCourses.map((course) => {
             const courseLessons = lessons.filter((lesson) => lesson.course_id === course.id);
             return (
               <article className="catalogue-demo-card" key={course.id}>
@@ -230,6 +237,19 @@ export default function LearningCatalogue({ courses, lessons, paymentSettings })
         </div>
       )}
 
+      {filteredCourses.length > 10 && (
+        <div className="catalogue-view-all">
+          <button
+            className="btn btn-outline"
+            type="button"
+            onClick={() => setShowAllCourses((current) => !current)}
+            aria-expanded={showAllCourses}
+          >
+            {showAllCourses ? 'Show fewer courses' : `View all courses (${filteredCourses.length})`}
+          </button>
+        </div>
+      )}
+
       {selectedCourse && (
         <div className="catalogue-order-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) setSelectedCourse(''); }}>
           <section className="catalogue-order-dialog" role="dialog" aria-modal="true" aria-labelledby="course-order-title">
@@ -238,37 +258,102 @@ export default function LearningCatalogue({ courses, lessons, paymentSettings })
             {bankIsConfigured ? (
               <>
                 <p>Transfer {formatPrice(courses.find((item) => item.id === selectedCourse)?.price || 0)} to {paymentSettings.bank_name}, account name {paymentSettings.account_name}, account number {paymentSettings.account_number} ({paymentSettings.account_type}). No order grants course access until an Admin verifies the payment and approves it.</p>
-                <form className="admin-form" onSubmit={submit}>
-              <fieldset className="checkout-mode-options">
-                <legend>Checkout type</legend>
-                <label><input type="radio" name="checkout-mode" value="guest" checked={checkoutMode === 'guest'} onChange={() => setCheckoutMode('guest')} /> Guest checkout</label>
-                <label><input type="radio" name="checkout-mode" value="student" checked={checkoutMode === 'student'} onChange={() => setCheckoutMode('student')} /> Signed-in student</label>
-              </fieldset>
-              {checkoutMode === 'guest' ? (
-                <>
-                  <label>Your name
-                    <input required maxLength={100} value={buyerName} onChange={(event) => setBuyerName(event.target.value)} />
+                <form className="checkout-form" onSubmit={submit}>
+                  <fieldset className="checkout-mode-options">
+                    <legend>Checkout type</legend>
+                    <div className="checkout-mode-options__choices">
+                      <label className={checkoutMode === 'guest' ? 'is-selected' : ''}>
+                        <input
+                          type="radio"
+                          name="checkout-mode"
+                          value="guest"
+                          checked={checkoutMode === 'guest'}
+                          onChange={() => setCheckoutMode('guest')}
+                        />
+                        <span>Guest checkout</span>
+                      </label>
+                      <label className={checkoutMode === 'student' ? 'is-selected' : ''}>
+                        <input
+                          type="radio"
+                          name="checkout-mode"
+                          value="student"
+                          checked={checkoutMode === 'student'}
+                          onChange={() => setCheckoutMode('student')}
+                        />
+                        <span>Signed-in student</span>
+                      </label>
+                    </div>
+                  </fieldset>
+
+                  {checkoutMode === 'guest' ? (
+                    <div className="checkout-field-grid">
+                      <label className="checkout-field">
+                        <span>Your name</span>
+                        <input
+                          type="text"
+                          autoComplete="name"
+                          required
+                          maxLength={100}
+                          value={buyerName}
+                          onChange={(event) => setBuyerName(event.target.value)}
+                        />
+                      </label>
+                      <label className="checkout-field">
+                        <span>Email for course access</span>
+                        <input
+                          type="email"
+                          autoComplete="email"
+                          required
+                          maxLength={254}
+                          value={buyerEmail}
+                          onChange={(event) => setBuyerEmail(event.target.value)}
+                        />
+                      </label>
+                    </div>
+                  ) : (
+                    <p className="checkout-student-note">
+                      Student checkout requires an active student sign-in. <Link href="/student/login">Sign in</Link>.
+                    </p>
+                  )}
+
+                  <label className="checkout-field">
+                    <span>Proof of transfer <small>JPEG, PNG, or PDF · Maximum 10 MB</small></span>
+                    <input
+                      className="checkout-file-input"
+                      type="file"
+                      required
+                      accept="image/jpeg,image/png,application/pdf,.jpg,.jpeg,.png,.pdf"
+                      onChange={(event) => setProof(event.target.files?.[0] || null)}
+                    />
                   </label>
-                  <label>Email for course access
-                    <input required type="email" autoComplete="email" maxLength={254} value={buyerEmail} onChange={(event) => setBuyerEmail(event.target.value)} />
+                  {proof && (
+                    <p className="checkout-help">Selected: {proof.name} · {(proof.size / (1024 * 1024)).toFixed(1)} MB</p>
+                  )}
+
+                  <label className="checkout-field">
+                    <span>Payment reference</span>
+                    <input
+                      type="text"
+                      autoComplete="off"
+                      required
+                      maxLength={120}
+                      value={reference}
+                      onChange={(event) => setReference(event.target.value)}
+                    />
                   </label>
-                </>
-              ) : <p className="field-hint">Student checkout requires an active student sign-in. <Link href="/student/login">Sign in</Link>.</p>}
-              <label>Proof of transfer (JPEG, PNG, or PDF; max 10 MB)
-                <input required type="file" accept="image/jpeg,image/png,application/pdf,.jpg,.jpeg,.png,.pdf" onChange={(event) => setProof(event.target.files?.[0] || null)} />
-              </label>
-              {proof && <p className="field-hint">Selected: {proof.name} · {(proof.size / (1024 * 1024)).toFixed(1)} MB</p>}
-              <label>Payment reference
-                <input required maxLength={120} value={reference} onChange={(event) => setReference(event.target.value)} />
-              </label>
-              {message && <p className="field-error" role="status">{message}</p>}
-              {checkoutModeLoading && <p className="field-hint" role="status">Checking sign-in status…</p>}
-              <p className="field-hint">{checkoutMode === 'guest'
-                ? 'Your receipt is uploaded to private storage. An Admin must verify the transfer before a seven-day course-access link is emailed to you.'
-                : 'Payment proof remains private. Access is granted for seven days after Admin approval.'}</p>
-              <div className="dialog-actions">
-                <button type="submit" className="admin-button button-primary" disabled={busy || checkoutModeLoading}>{busy ? 'Submitting…' : 'Submit for review'}</button>
-              </div>
+
+                  {message && <p className="field-error" role="status">{message}</p>}
+                  {checkoutModeLoading && <p className="checkout-help" role="status">Checking sign-in status…</p>}
+                  <p className="checkout-note">
+                    {checkoutMode === 'guest'
+                      ? 'Your receipt is uploaded to private storage. An Admin must verify the transfer before a seven-day course-access link is emailed to you.'
+                      : 'Payment proof remains private. Access is granted for seven days after Admin approval.'}
+                  </p>
+                  <div className="checkout-actions">
+                    <button type="submit" className="admin-button button-primary" disabled={busy || checkoutModeLoading}>
+                      {busy ? 'Processing…' : 'Pay'}
+                    </button>
+                  </div>
                 </form>
               </>
             ) : (
