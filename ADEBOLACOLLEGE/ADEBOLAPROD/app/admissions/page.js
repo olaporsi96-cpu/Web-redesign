@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import ContactEmailLink from '../../components/contact-email-link';
 import { createClient } from '../../utils/supabase/server';
+import StandardizedExamForms from '../../components/standardized-exam-forms';
 
 const entrancePapers = [
   { title: 'JSS1 English', file: 'JSS1-EntranceExam-English.pdf' },
@@ -168,11 +169,13 @@ export default async function AdmissionsPage() {
             <h3>Payment account</h3>
             <p>Bank: GTB Bank</p>
             <p>Account #: 0008456903</p>
-            <p>Send proof of payment to <a href="mailto:contactus@adebola.org">contactus@adebola.org</a>.</p>
+            <p>Send proof of payment to <a href="mailto:contactus@adebolacollege.org">contactus@adebolacollege.org</a>.</p>
             <p>For additional information about CBT examination registration, contact the College at contactus@adebola.org.</p>
           </div>
         </div>
       </section>
+
+      <StandardizedExamForms prices={{ waec: waecFee, neco: necoFee, kwaraBece: kwaraBeceFee }} />
 
       <section id="faq" className="section section-tight">
         <div className="container-narrow">
