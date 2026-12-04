@@ -17,7 +17,7 @@ export default async function ProtectedAdminLayout({ children }) {
   if (authError && authError.name !== 'AuthSessionMissingError') {
     throw new Error(`Unable to verify the Supabase session: ${authError.message}`);
   }
-  if (!user) redirect('/admin/login/main');
+  if (!user) redirect('/admin/login');
 
   const { data: profile, error: profileError } = await supabase
     .from('profiles')
