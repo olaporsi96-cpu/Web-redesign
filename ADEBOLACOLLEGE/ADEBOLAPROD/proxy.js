@@ -65,7 +65,7 @@ export async function proxy(request) {
 
   if (!user) {
     return responseWithCookies(
-      NextResponse.redirect(new URL(isStudentRoute ? '/student/login' : '/admin/login/main', request.url)),
+      NextResponse.redirect(new URL(isStudentRoute ? '/student/login' : '/admin/login', request.url)),
       response,
     );
   }
