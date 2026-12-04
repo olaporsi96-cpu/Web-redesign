@@ -304,7 +304,7 @@
 .admin-portal-option { display: grid; align-content: start; gap: 0.4rem; min-height: 118px; padding: 1rem; border: 1px solid #dfe5ef; border-radius: 12px; background: #f9fbff; text-align: left; }
 .admin-portal-option:hover { border-color: #9ab4eb; background: #f0f5ff; }
 .admin-portal-option strong { color: #1c3158; font-size: 0.95rem; }
-.admin-portal-option span { color: #6e7c91; font-size: 0.75rem; }
+.admin-portal-option span { color: #53647d; font-size: 0.75rem; }
 .admin-demo-account { width: 100%; display: grid; justify-items: stretch; gap: 0.8rem; padding: 1rem; border: 1px solid var(--admin-line); border-radius: 12px; background: #f9fbff; text-align: left; }
 .admin-demo-account > strong { color: #1c3158; }
 .admin-demo-account > span { color: var(--admin-muted); font-size: 0.75rem; }
