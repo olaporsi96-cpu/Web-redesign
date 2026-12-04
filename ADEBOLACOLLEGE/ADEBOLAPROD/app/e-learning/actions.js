@@ -18,6 +18,13 @@ function validStudentProofPath(path, userId) {
     && new RegExp(`^${userId}/[0-9a-f-]{36}-[A-Za-z0-9._-]{1,150}$`, 'i').test(path);
 }
 
+function submissionErrorMessage(error, fallback) {
+  if (error?.code === '23505' || /course_orders_one_pending_per_course|duplicate key value/i.test(error?.message || '')) {
+    return 'A payment submission for this course is already awaiting Admin review. Please check your order status before trying again.';
+  }
+  return error instanceof Error ? error.message : fallback;
+}
+
 function validGuestProofPath(path) {
   return typeof path === 'string'
     && /^guest\/[0-9a-f-]{36}\/[A-Za-z0-9._-]{1,150}$/i.test(path);
@@ -138,6 +145,56 @@ export async function createGuestProofUpload(fileName, mimeType, size) {
   }
 }
 
+
+export async function createStudentProofUpload(fileName, mimeType, size) {
+  try {
+    if (typeof fileName !== 'string' || fileName.length > 255
+      || !isAllowedReceiptType(mimeType) || !isAllowedReceiptSize(size)) {
+      throw new Error('Choose a non-empty JPEG, PNG, or PDF receipt no larger than 10 MB.');
+    }
+    const supabase = await createClient();
+    const { data: { user }, error: authError } = await supabase.auth.getUser();
+    if (authError) throw new Error(`Unable to verify the current student session: ${authError.message}`);
+    if (!user) throw new Error('Your student session is missing or has expired. Sign in again and retry.');
+    const { data: profile, error: profileError } = await supabase.from('profiles')
+      .select('role').eq('id', user.id).maybeSingle();
+    if (profileError) throw new Error('Unable to verify your student profile: ' + profileError.message);
+    if (profile?.role !== 'student') throw new Error('An active student account is required.');
+    const { data: student, error: studentError } = await supabase.from('students')
+      .select('is_active').eq('profile_id', user.id).maybeSingle();
+    if (studentError) throw new Error('Unable to verify your active student record: ' + studentError.message);
+    if (!student?.is_active) throw new Error('Your student account is inactive or is not linked to an active student record.');
+    const path = `${user.id}/${randomUUID()}-${safeFileName(fileName)}`;
+    const admin = createAdminClient();
+    const { data, error } = await admin.storage.from(PROOF_BUCKET)
+      .createSignedUploadUrl(path, { upsert: false });
+    if (error || !data?.token) throw new Error('Unable to prepare a secure private receipt upload.');
+    return { ok: true, path, token: data.token };
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : 'Unable to prepare the student receipt upload.' };
+  }
+}
+
+export async function removeStudentProofUpload(path) {
+  try {
+    const supabase = await createClient();
+    const { data: { user }, error } = await supabase.auth.getUser();
+    if (error || !user || !validStudentProofPath(path, user.id)) {
+      throw new Error('The unused payment proof could not be verified for cleanup.');
+    }
+    const admin = createAdminClient();
+    const { data, error: orderError } = await admin.from('course_orders').select('id')
+      .eq('proof_path', path).maybeSingle();
+    if (orderError) throw new Error('Unable to verify whether the receipt is attached to an order.');
+    if (data) return { ok: true };
+    const { error: removeError } = await admin.storage.from(PROOF_BUCKET).remove([path]);
+    if (removeError) throw removeError;
+    return { ok: true };
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : 'Unable to remove the unused receipt.' };
+  }
+}
+
 export async function submitCourseOrder(courseId, reference, proofPath) {
   let createdOrderId = null;
   try {
@@ -186,7 +243,7 @@ export async function submitCourseOrder(courseId, reference, proofPath) {
         notificationError: 'The order was saved, but its Admin email notification could not be completed.',
       };
     }
-    return { ok: false, error: error instanceof Error ? error.message : 'The student order could not be completed.' };
+    return { ok: false, error: submissionErrorMessage(error, 'The student order could not be completed.') };
   }
 }
 
@@ -237,7 +294,7 @@ export async function submitGuestCourseOrder(courseId, name, email, reference, p
       : '';
     return {
       ok: false,
-      error: `${error instanceof Error ? error.message : 'The guest order could not be completed.'}${cleanupError}`,
+      error: `${submissionErrorMessage(error, 'The guest order could not be completed.')}${cleanupError}`,
     };
   }
 }

@@ -134,7 +134,7 @@ export default function ContactPage() {
             </div>
           </div>
 
-          <div className="form-shell contact-form-shell">
+          <div id="contact-form" className="form-shell contact-form-shell">
             <span className="eyebrow">Send an enquiry</span>
             <h2>Write to Adebola College</h2>
             <p className="form-intro">Complete the form and your message will be sent directly to contactus@adebolacollege.org.</p>

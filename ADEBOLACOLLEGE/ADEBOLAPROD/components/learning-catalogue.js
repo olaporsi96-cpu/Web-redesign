@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { createClient } from '../utils/supabase/client';
-import { createGuestProofUpload, submitCourseOrder, submitGuestCourseOrder } from '../app/e-learning/actions';
+import { createGuestProofUpload, createStudentProofUpload, removeStudentProofUpload, submitCourseOrder, submitGuestCourseOrder } from '../app/e-learning/actions';
 import './learning-catalogue.css';
 
 const categories = ['JSS', 'SSS Commercial', 'SSS Science', 'SSS Arts', 'Standardized Tests'];
@@ -35,6 +35,7 @@ export default function LearningCatalogue({ courses, lessons, paymentSettings })
   const [proof, setProof] = useState(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const [messageType, setMessageType] = useState('error');
   const bankIsConfigured = Boolean(paymentSettings?.bank_name && paymentSettings?.account_name && paymentSettings?.account_number && paymentSettings?.account_type);
 
   useEffect(() => {
@@ -71,6 +72,7 @@ export default function LearningCatalogue({ courses, lessons, paymentSettings })
   async function submit(event) {
     event.preventDefault();
     setMessage('');
+    setMessageType('error');
     if (!selectedCourse) {
       setMessage('Select a course.');
       return;
@@ -101,6 +103,7 @@ export default function LearningCatalogue({ courses, lessons, paymentSettings })
           upload.path,
         );
         if (!result.ok) throw new Error(result.error);
+        setMessageType('success');
         setMessage(result.notificationError
           ? `Guest order submitted for review. Admin email notification: ${result.notificationError}`
           : 'Guest order and receipt submitted for Admin review. Course access is provided by email only after payment approval.');
@@ -119,17 +122,16 @@ export default function LearningCatalogue({ courses, lessons, paymentSettings })
         throw new Error('Payment proof must be JPEG, PNG, or PDF and no larger than 10 MB.');
       }
 
-      const fileName = proof.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-150);
-      const path = `${user.id}/${crypto.randomUUID()}-${fileName}`;
-      const { error: uploadError } = await supabase.storage.from('course-payment-proofs').upload(path, proof, {
-        contentType: mimeType,
-        upsert: false,
-      });
-      if (uploadError) throw uploadError;
-      uploadedStudentProofPath = path;
+      const upload = await createStudentProofUpload(proof.name, mimeType, proof.size);
+      if (!upload.ok) throw new Error(upload.error);
+      const { error: uploadError } = await supabase.storage.from('course-payment-proofs')
+        .uploadToSignedUrl(upload.path, upload.token, proof, { contentType: mimeType });
+      if (uploadError) throw new Error(uploadError.message);
+      uploadedStudentProofPath = upload.path;
       const result = await submitCourseOrder(selectedCourse, reference.trim(), path);
       if (!result.ok) throw new Error(result.error);
       uploadedStudentProofPath = '';
+      setMessageType('success');
       setMessage(result.notificationError
         ? `Payment proof submitted for Admin review. Admin email notification: ${result.notificationError}`
         : 'Payment proof submitted for Admin review. Access is not granted until an Admin approves the payment.');
@@ -138,8 +140,8 @@ export default function LearningCatalogue({ courses, lessons, paymentSettings })
       event.target.reset();
     } catch (error) {
       if (uploadedStudentProofPath) {
-        const { error: cleanupError } = await createClient().storage.from('course-payment-proofs')
-          .remove([uploadedStudentProofPath]);
+        const cleanupResult = await removeStudentProofUpload(uploadedStudentProofPath);
+        const cleanupError = cleanupResult.ok ? null : { message: cleanupResult.error };
         if (cleanupError) {
           setMessage(`${error instanceof Error ? error.message : 'Unable to submit the course order.'} The uploaded receipt could not be removed: ${cleanupError.message}`);
         } else {
@@ -211,7 +213,7 @@ export default function LearningCatalogue({ courses, lessons, paymentSettings })
                     )}
                   </li>)}
                 </ul>}
-                <button className="btn btn-outline catalogue-open-button" type="button" onClick={() => { setSelectedCourse(course.id); setMessage(''); setProof(null); }} title={bankIsConfigured ? 'Submit a bank transfer for this course' : 'Bank-transfer details are currently unavailable'}>
+                <button className="btn btn-outline catalogue-open-button" type="button" onClick={() => { setSelectedCourse(course.id); setMessage(''); setMessageType('error'); setProof(null); }} title={bankIsConfigured ? 'Submit a bank transfer for this course' : 'Bank-transfer details are currently unavailable'}>
                   Buy Now
                 </button>
               </article>
@@ -258,7 +260,7 @@ export default function LearningCatalogue({ courses, lessons, paymentSettings })
               <label>Payment reference
                 <input required maxLength={120} value={reference} onChange={(event) => setReference(event.target.value)} />
               </label>
-              {message && <p className="field-error" role="status">{message}</p>}
+              {message && <p className={messageType === 'success' ? 'catalogue-checkout-success' : 'field-error'} role={messageType === 'success' ? 'status' : 'alert'} aria-live="polite">{message}</p>}
               {checkoutModeLoading && <p className="field-hint" role="status">Checking sign-in status…</p>}
               <p className="field-hint">{checkoutMode === 'guest'
                 ? 'Your receipt is uploaded to private storage. An Admin must verify the transfer before a seven-day course-access link is emailed to you.'

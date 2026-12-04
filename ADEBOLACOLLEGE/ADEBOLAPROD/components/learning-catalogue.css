@@ -141,3 +141,6 @@
   }
 }
 
+
+.catalogue-checkout-success { padding: .8rem 1rem; border: 1px solid #91c5a0; border-radius: 10px; color: #194d2b; background: #edf8f0; }
+:root[data-theme='dark'] .catalogue-checkout-success { border-color: #397b55; color: #c9f0d4; background: #172d22; }

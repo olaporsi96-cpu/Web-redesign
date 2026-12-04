@@ -117,6 +117,25 @@ test('course cards omit the separate curriculum action and checkout uses the Pay
   assert.match(catalogue, /\{busy \? 'Processing…' : 'Pay'\}/);
 });
 
+test('student payment proof now uses an authenticated server-issued upload token', () => {
+  const actions = fs.readFileSync(path.join(root, 'app', 'e-learning', 'actions.js'), 'utf8');
+  const catalogue = fs.readFileSync(path.join(root, 'components', 'learning-catalogue.js'), 'utf8');
+  assert.match(actions, /createStudentProofUpload/);
+  assert.match(actions, /removeStudentProofUpload/);
+  assert.match(catalogue, /uploadToSignedUrl/);
+  assert.match(catalogue, /createStudentProofUpload/);
+});
+
+
+test('student proof upload is created by an authenticated server-side signed URL', () => {
+  const actions = fs.readFileSync(path.join(root, 'app', 'e-learning', 'actions.js'), 'utf8');
+  const catalogue = fs.readFileSync(path.join(root, 'components', 'learning-catalogue.js'), 'utf8');
+  assert.match(actions, /createStudentProofUpload/);
+  assert.match(actions, /createSignedUploadUrl\(path, \{ upsert: false \}\)/);
+  assert.match(actions, /removeStudentProofUpload/);
+  assert.match(catalogue, /uploadToSignedUrl/);
+});
+
 test('course materials support multiple resources and individual removal', () => {
   const migration = fs.readFileSync(path.join(
     root,

@@ -14,7 +14,7 @@ const emptyCategories = courseCategories.map((category) => ({
 export default function SettingsPage() {
   const [settings, setSettings] = useState(emptyCategories);
   const [payments, setPayments] = useState({ bankName: '', accountName: '', accountNumber: '', accountType: '' });
-  const [examPrices, setExamPrices] = useState({ waec: '60000', neco: '60000', kwaraBece: '40000' });
+  const [examPrices, setExamPrices] = useState({ internal: '50000', external: '65000', kwaraBece: '20000' });
   const [examSaving, setExamSaving] = useState(false);
   const [examLoadError, setExamLoadError] = useState('');
   const { adminProfile } = useAdmin();
@@ -36,8 +36,8 @@ export default function SettingsPage() {
         else {
           setExamLoadError('');
           setExamPrices({
-            waec: String(examResult.data.waec_price),
-            neco: String(examResult.data.neco_price),
+            internal: String(examResult.data.waec_neco_internal_price),
+            external: String(examResult.data.waec_neco_external_price),
             kwaraBece: String(examResult.data.kwara_bece_price),
           });
         }
@@ -70,15 +70,15 @@ export default function SettingsPage() {
   async function submitExamPrices(event) {
     event.preventDefault();
     setError('');
-    const values = [examPrices.waec, examPrices.neco, examPrices.kwaraBece];
+    const values = [examPrices.internal, examPrices.external, examPrices.kwaraBece];
     if (values.some((value) => value.trim() === '' || !Number.isSafeInteger(Number(value)) || Number(value) < 0)) {
       setError('Enter a valid whole-number price in Naira for each examination.');
       return;
     }
     setExamSaving(true);
     const result = await saveStandardizedExamPrices({
-      waec: Number(examPrices.waec),
-      neco: Number(examPrices.neco),
+      internal: Number(examPrices.internal),
+      external: Number(examPrices.external),
       kwaraBece: Number(examPrices.kwaraBece),
     });
     setExamSaving(false);
@@ -167,13 +167,13 @@ export default function SettingsPage() {
               <legend>Standardized examination fees</legend>
               <p className="field-hint">These prices are saved in Supabase and displayed on the Admissions page. Only the enabled Main Admin can change them.</p>
               {examLoadError && <p className="field-error" role="alert">{examLoadError} Refresh this page before editing; saved values have not been loaded.</p>}
-              <label>WAEC registration fee (₦)
-                <input type="number" min="0" step="1" inputMode="numeric" required value={examPrices.waec} onChange={(event) => setExamPrices({ ...examPrices, waec: event.target.value })} />
+              <label>WAEC/NECO internal candidate registration fee (₦)
+                <input type="number" min="0" step="1" inputMode="numeric" required value={examPrices.internal} onChange={(event) => setExamPrices({ ...examPrices, internal: event.target.value })} />
               </label>
-              <label>NECO registration fee (₦)
-                <input type="number" min="0" step="1" inputMode="numeric" required value={examPrices.neco} onChange={(event) => setExamPrices({ ...examPrices, neco: event.target.value })} />
+              <label>WAEC/NECO external candidate registration fee (₦)
+                <input type="number" min="0" step="1" inputMode="numeric" required value={examPrices.external} onChange={(event) => setExamPrices({ ...examPrices, external: event.target.value })} />
               </label>
-              <label>Kwara State BECE registration fee (₦)
+              <label>Kwara State Basic Education Certificate Examination (BECE) fee (₦)
                 <input type="number" min="0" step="1" inputMode="numeric" required value={examPrices.kwaraBece} onChange={(event) => setExamPrices({ ...examPrices, kwaraBece: event.target.value })} />
               </label>
               <div className="dialog-actions">

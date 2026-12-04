@@ -48,33 +48,44 @@ const admissionQuestions = [
     answer: 'The College provides JSS1 English, JSS1 Mathematics, SS1 English, and SS1 Mathematics sample entrance examination papers for prospective students to review.',
   },
   {
-    id: 'faq-cbt',
-    question: 'Which computer-based examinations does the College facilitate?',
-    answer: 'Adebola College facilitates Computer-Based Testing (CBT) for examination bodies such as JAMB and WAEC.',
+    id: 'faq-standardized-tests',
+    question: 'Which standardized tests does the College facilitate?',
+    answer: 'Adebola College facilitates standardized tests for examination bodies such as NECO, JAMB, BECE and WAEC.',
   },
   {
-    id: 'faq-cbt-fees',
-    question: 'What are the listed JAMB and WAEC registration fees?',
-    answer: 'JAMB registration is completed independently by the student. The current WAEC, NECO, and Kwara State BECE fees are displayed in the standardized examination registration section.',
+    id: 'faq-standardized-fees',
+    question: 'What are the standardized examination registration fees?',
+    answer: 'The current WAEC/NECO internal candidate, WAEC/NECO external candidate, and Kwara State BECE fees are displayed in the standardized examination registration section. JAMB Enrollment is independent registration.',
   },
   {
-    id: 'faq-cbt-payment',
-    question: 'Where should CBT examination fees be paid and where should proof be sent?',
-    answer: 'The supplied Admissions information lists GTB Bank, account number 0008456903. Proof of payment should be sent to contactus@adebolacollege.org.',
+    id: 'faq-standardized-payment',
+    question: 'Where should standardized examination fees be paid and where should proof be sent?',
+    answer: 'Pay to Guaranty Trust Bank (GTB), account number 0035028241. Send proof of payment to contactus@adebolacollege.org.',
   },
 ];
 
 export default async function AdmissionsPage() {
   const supabase = await createClient();
-  const { data: examPrices } = await supabase
-    .from('standardized_exam_prices')
-    .select('waec_price, neco_price, kwara_bece_price')
-    .eq('id', true)
-    .maybeSingle();
-  const formatFee = (value) => `₦${Number(value ?? 0).toLocaleString('en-NG')}`;
-  const waecFee = examPrices?.waec_price ?? 60000;
-  const necoFee = examPrices?.neco_price ?? 60000;
-  const kwaraBeceFee = examPrices?.kwara_bece_price ?? 40000;
+  const [examPricesResponse, paymentSettingsResponse] = await Promise.all([
+    supabase.from('standardized_exam_prices')
+      .select('waec_neco_internal_price, waec_neco_external_price, kwara_bece_price')
+      .eq('id', true)
+      .maybeSingle(),
+    supabase.from('course_payment_settings')
+      .select('bank_name,account_number')
+      .order('updated_at', { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+  ]);
+  const examPrices = examPricesResponse.data;
+  const paymentSettings = paymentSettingsResponse.data;
+
+  const prices = {
+    internal: examPrices?.waec_neco_internal_price ?? 50000,
+    external: examPrices?.waec_neco_external_price ?? 65000,
+    kwaraBece: examPrices?.kwara_bece_price ?? 20000,
+  };
+  const formatFee = (value) => `₦${Number(value).toLocaleString('en-NG')}`;
 
   return (
     <>
@@ -83,13 +94,8 @@ export default async function AdmissionsPage() {
           <div>
             <span className="eyebrow eyebrow-light">Admissions</span>
             <h1>Take the next step toward Adebola College.</h1>
-            <p>
-              Admission is through examination. Applications are considered on merit, and admission is granted in
-              order of application.
-            </p>
-            <p>
-              The College offers academic, athletic, and arts programmes alongside character-building activities.
-            </p>
+            <p>Admission is through examination. Applications are considered on merit, and admission is granted in order of application.</p>
+            <p>The College offers academic, athletic, and arts programmes alongside character-building activities.</p>
             <div className="hero-actions">
               <ContactEmailLink className="btn btn-primary">Email Admissions</ContactEmailLink>
               <Link href="/contact-us" className="btn btn-secondary">Contact details</Link>
@@ -107,19 +113,10 @@ export default async function AdmissionsPage() {
           <div>
             <span className="eyebrow">Admission process</span>
             <h2 className="display-heading">Admission by examination.</h2>
-            <p>
-              Student enrollment is open to students expected to have reached age 10 by September of their first
-              year. Admission is through an ongoing examination and is offered on merit. Adebola College usually
-              admits JSS1 students and midstream students into JSS2, SS1, and SS2.
-            </p>
+            <p>Student enrollment is open to students expected to have reached age 10 by September of their first year. Admission is through an ongoing examination and is offered on merit. Adebola College usually admits JSS1 students and midstream students into JSS2, SS1, and SS2.</p>
           </div>
           <ol className="step-list">
-            {admissionSteps.map((step, index) => (
-              <li key={step}>
-                <span>{String(index + 1).padStart(2, '0')}</span>
-                <p>{step}</p>
-              </li>
-            ))}
+            {admissionSteps.map((step, index) => <li key={step}><span>{String(index + 1).padStart(2, '0')}</span><p>{step}</p></li>)}
           </ol>
         </div>
       </section>
@@ -127,72 +124,54 @@ export default async function AdmissionsPage() {
       <section id="requirements" className="section paper-section">
         <div className="container">
           <div className="section-header section-heading-row">
-            <div>
-              <span className="eyebrow">Sample entrance examinations</span>
-              <h2>Review the sample papers.</h2>
-            </div>
+            <div><span className="eyebrow">Requirements</span><h2>Review the sample entrance examination papers.</h2></div>
             <p>Prospective students can review the sample entrance examination papers in the College's view-only reader.</p>
           </div>
           <div className="paper-grid">
             {entrancePapers.map((paper) => (
-              <Link
-                className="paper-card"
-                href={`/admissions/sample-paper/${encodeURIComponent(paper.file)}`}
-                key={paper.file}
-              >
+              <Link className="paper-card" href={`/admissions/sample-paper/${encodeURIComponent(paper.file)}`} key={paper.file}>
                 <span className="paper-icon" aria-hidden="true">PDF</span>
                 <span className="paper-card-title">{paper.title}</span>
                 <span className="paper-card-action">View sample paper <span aria-hidden="true">↗</span></span>
               </Link>
             ))}
           </div>
-          <p className="content-note">
-            The entrance examination covers arithmetic, fractions, word problems, English essays, sentences, grammar,
-            and other areas.
-          </p>
+          <p className="content-note">The entrance examination covers arithmetic, fractions, word problems, English essays, sentences, grammar, and other areas.</p>
         </div>
       </section>
 
-      <section id="cbt-registration" className="section curriculum-section">
+      <section id="standardized-tests" className="section curriculum-section">
         <div className="container two-column">
           <div>
-            <span className="eyebrow eyebrow-light">CBT exam registration</span>
-            <h2>Computer-Based Testing</h2>
-            <p>Adebola College facilitates Computer-Based Testing (CBT) for examination bodies such as JAMB and WAEC.</p>
+            <span className="eyebrow eyebrow-light">Standardized Tests</span>
+            <h2>Standardized examination registration</h2>
+            <p>Adebola College facilitates standardized tests for examination bodies such as NECO, JAMB, BECE and WAEC.</p>
             <p>JAMB Enrollment (Independent Registration)</p>
-            <p>WAEC Enrollment Form (Registration Fee - {formatFee(waecFee)})</p>
-            <p>NECO Enrollment Form (Registration Fee - {formatFee(necoFee)})</p>
-            <p>Kwara State Basic Education Certificate Examination (BECE) (Registration Fee - {formatFee(kwaraBeceFee)})</p>
+            <p>WAEC/NECO Enrollment Form — Internal Candidate Registration Fee: {formatFee(prices.internal)}</p>
+            <p>WAEC/NECO Enrollment Form — External Candidate Registration Fee: {formatFee(prices.external)}</p>
+            <p>Kwara State Basic Education Certificate Examination (BECE) — Registration Fee: {formatFee(prices.kwaraBece)}</p>
           </div>
           <div className="info-panel info-panel-light">
-            <span className="eyebrow">CBT examination fees</span>
+            <span className="eyebrow">Standardized examination fees</span>
             <h3>Payment account</h3>
-            <p>Bank: GTB Bank</p>
-            <p>Account #: 0008456903</p>
+            <p>Bank: {paymentSettings?.bank_name || 'Guaranty Trust Bank (GTB)'}</p>
+            <p>Account number: {paymentSettings?.account_number || '0035028241'}</p>
             <p>Send proof of payment to <a href="mailto:contactus@adebolacollege.org">contactus@adebolacollege.org</a>.</p>
-            <p>For additional information about CBT examination registration, contact the College at contactus@adebolacollege.org.</p>
+            <p>For additional information about standardized examination registration, contact the College at contactus@adebolacollege.org.</p>
           </div>
         </div>
       </section>
 
-      <StandardizedExamForms prices={{ waec: waecFee, neco: necoFee, kwaraBece: kwaraBeceFee }} />
+      <StandardizedExamForms prices={prices} />
 
       <section id="faq" className="section section-tight">
         <div className="container-narrow">
-          <div className="section-header">
-            <span className="eyebrow">Admissions FAQ</span>
-            <h2>Frequently asked questions</h2>
-          </div>
+          <div className="section-header"><span className="eyebrow">Admissions FAQ</span><h2>Frequently asked questions</h2></div>
           <nav className="faq-navigation" aria-label="Admissions frequently asked questions">
             {admissionQuestions.map((item) => <a key={item.id} href={`#${item.id}`}>{item.question}</a>)}
           </nav>
           <div className="faq-list">
-            {admissionQuestions.map((item) => (
-              <article className="faq-item" id={item.id} key={item.id}>
-                <h3>{item.question}</h3>
-                <p>{item.answer}</p>
-              </article>
-            ))}
+            {admissionQuestions.map((item) => <article className="faq-item" id={item.id} key={item.id}><h3>{item.question}</h3><p>{item.answer}</p></article>)}
           </div>
           <p>For Admissions enquiries, contact <ContactEmailLink />.</p>
         </div>

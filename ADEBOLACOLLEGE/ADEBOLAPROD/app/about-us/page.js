@@ -1,6 +1,5 @@
 import Image from 'next/image';
 import Link from 'next/link';
-import ContactEmailLink from '../../components/contact-email-link';
 
 const facilities = [
   {
@@ -154,7 +153,7 @@ export default function AboutPage() {
           <div className="contact-card contact-card-emphasis">
             <h3>Contact the College</h3>
             <p>Ask about employment enquiries and current opportunities.</p>
-            <Link href="/contact-us" className="text-link">Contact the College <span aria-hidden="true">→</span></Link>
+            <Link href="/contact-us#contact-form" className="text-link">Contact the College <span aria-hidden="true">→</span></Link>
           </div>
         </div>
       </section>

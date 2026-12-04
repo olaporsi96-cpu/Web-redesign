@@ -28,7 +28,7 @@ export async function loadStandardizedExamPrices() {
   try {
     const supabase = await requireEnabledMainAdmin();
     const { data, error } = await supabase.from('standardized_exam_prices')
-      .select('waec_price,neco_price,kwara_bece_price,updated_at').eq('id', true).single();
+      .select('waec_neco_internal_price,waec_neco_external_price,kwara_bece_price,updated_at').eq('id', true).single();
     if (error) throw error;
     return { ok: true, data };
   } catch (error) {
@@ -37,15 +37,15 @@ export async function loadStandardizedExamPrices() {
 }
 
 export async function saveStandardizedExamPrices(input) {
-  if (!input || !['waec', 'neco', 'kwaraBece'].every((key) =>
+  if (!input || !['internal', 'external', 'kwaraBece'].every((key) =>
     Number.isSafeInteger(input[key]) && input[key] >= 0 && input[key] <= 100000000)) {
     return { ok: false, error: 'Enter valid whole-number examination fees in Naira.' };
   }
   try {
     const supabase = await requireEnabledMainAdmin();
-    const { error } = await supabase.rpc('save_standardized_exam_prices', {
-      configured_waec_price: input.waec,
-      configured_neco_price: input.neco,
+    const { error } = await supabase.rpc('save_standardized_exam_prices_v2', {
+      configured_internal_price: input.internal,
+      configured_external_price: input.external,
       configured_kwara_bece_price: input.kwaraBece,
     });
     if (error) throw error;
