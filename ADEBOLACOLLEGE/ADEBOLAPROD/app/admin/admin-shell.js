@@ -77,7 +77,7 @@ export function AdminShell({ children }) {
       }
 
       window.localStorage.removeItem(ADMIN_ACTIVITY_STORAGE_KEY);
-      router.replace('/admin/login/main');
+      router.replace('/admin/login');
       router.refresh();
     } catch (error) {
       setLogoutError(error instanceof Error ? error.message : 'Unable to sign out. Please try again.');
@@ -100,7 +100,7 @@ export function AdminShell({ children }) {
         await createClient().auth.signOut();
       } finally {
         window.localStorage.removeItem(ADMIN_ACTIVITY_STORAGE_KEY);
-        window.location.replace('/admin/login/main?reason=inactivity');
+        window.location.replace('/admin/login?reason=inactivity');
       }
     };
 

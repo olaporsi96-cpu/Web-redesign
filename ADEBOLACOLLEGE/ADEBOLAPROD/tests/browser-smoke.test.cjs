@@ -717,17 +717,23 @@ browserTest('Admin sign-in pages render and protected Admin routes redirect with
         theme: document.documentElement.dataset.theme || '',
         heading: document.querySelector('main h1')?.innerText.trim() || document.querySelector('h1')?.innerText.trim() || '',
         inputs: [...document.querySelectorAll('input')].map(input => input.type),
+        portalLinks: [...document.querySelectorAll('a.admin-portal-option')].map(link => link.getAttribute('href')),
       }))()`);
       assert.equal(result.theme, theme, `${route} should retain the ${theme} theme.`);
       assert.ok(result.heading, `${route} should show a heading.`);
-      if (route === '/admin/login' || route === '/admin/login/main' || route === '/admin/login/sub-admin') {
+      if (route === '/admin/login') {
+        assert.equal(result.url, '/admin/login', 'The Admin entry point must show the portal chooser.');
+        assert.match(result.heading, /choose your Admin portal/i);
+        assert.ok(result.portalLinks.includes('/admin/login/main'), 'The chooser must link to Main Admin sign in.');
+        assert.ok(result.portalLinks.includes('/admin/login/sub-admin'), 'The chooser must link to Sub-Admin sign in.');
+      } else if (route === '/admin/login/main' || route === '/admin/login/sub-admin') {
         assert.ok(result.inputs.includes('email'), `${route} should render an email field.`);
         assert.ok(result.inputs.includes('password'), `${route} should render a password field.`);
       }
       const protectedRoute = route === '/admin' ||
         (route.startsWith('/admin/') && !route.startsWith('/admin/login') && route !== '/admin/password-recovery');
       if (protectedRoute) {
-        assert.match(result.url, /^\/admin\/login\/main/, `${route} must redirect an unauthenticated visitor to Main Admin sign in.`);
+        assert.equal(result.url, '/admin/login', `${route} must redirect an unauthenticated visitor to the Admin portal chooser.`);
       }
       const contrast = await evaluate(contrastAudit);
       for (const failure of contrast.failures) {

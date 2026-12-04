@@ -109,6 +109,7 @@ export default function AdminLoginPortal() {
         </form>
 
         <Link className="admin-auth-link" href="/admin/password-recovery">Forgot your password?</Link>
+        <Link className="admin-auth-link" href="/admin/login/sub-admin">Sub-Admin sign in</Link>
         <Link className="admin-auth-link" href="/">Return to the public website</Link>
       </section>
     </div>
