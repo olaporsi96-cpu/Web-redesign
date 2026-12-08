@@ -16,6 +16,7 @@ const navigation = [
   { label: 'Courses', href: '/admin/courses', icon: '▤', permission: 'manage_courses' },
   { label: 'Course Curriculum', href: '/admin/materials', icon: '▧', permission: 'manage_course_materials' },
   { label: 'Students', href: '/admin/students', icon: '♙', permission: ['view_students', 'manage_student_records'] },
+  { label: 'Admissions Applications', href: '/admin/admissions', icon: '▣', permission: 'manage_admin_users', mainAdminOnly: true },
   { label: 'Results', href: '/admin/results', icon: '▦', permission: 'manage_results' },
   { label: 'Orders and Payments', href: '/admin/orders', icon: '◷', permission: 'view_orders_payments' },
   { label: 'Catalogue settings', href: '/admin/settings', icon: '⚙', permission: 'manage_catalogue_settings' },

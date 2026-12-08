@@ -23,6 +23,8 @@ export default function StandardizedExamForms({ prices }) {
   const [exam, setExam] = useState('waec_neco_internal');
   const [photoName, setPhotoName] = useState('');
   const [photoError, setPhotoError] = useState('');
+  const [paymentProofName, setPaymentProofName] = useState('');
+  const [paymentProofError, setPaymentProofError] = useState('');
   const [state, action, pending] = useActionState(submitAdmissionsApplication, initialState);
   const fee = exam === 'waec_neco_internal' ? prices.internal
     : exam === 'waec_neco_external' ? prices.external
@@ -41,6 +43,24 @@ export default function StandardizedExamForms({ prices }) {
       setPhotoError('The passport photograph must be no larger than 2 MB.');
       event.target.value = '';
       setPhotoName('');
+    }
+  }
+
+  function onPaymentProofChange(event) {
+    const file = event.target.files?.[0];
+    setPaymentProofError('');
+    setPaymentProofName(file?.name || '');
+    if (!file) return;
+    const allowedTypes = ['image/jpeg', 'image/png', 'application/pdf'];
+    const allowedExtensions = /\.(jpe?g|png|pdf)$/i;
+    if (!allowedTypes.includes(file.type) && !allowedExtensions.test(file.name)) {
+      setPaymentProofError('Choose a JPEG, PNG, or PDF payment receipt.');
+      event.target.value = '';
+      setPaymentProofName('');
+    } else if (file.size < 1 || file.size > 10 * 1024 * 1024) {
+      setPaymentProofError('The payment receipt must be no larger than 10 MB.');
+      event.target.value = '';
+      setPaymentProofName('');
     }
   }
 
@@ -135,11 +155,27 @@ export default function StandardizedExamForms({ prices }) {
             </div>
           </fieldset>
 
+          <fieldset className="admissions-form-section">
+            <legend>Proof of payment (optional)</legend>
+            <div className="admissions-photo-upload">
+              <div>
+                <strong>Upload proof of payment (optional)</strong>
+                <p>Attach your bank-transfer or payment receipt if you have already paid. You may leave this empty and still submit your examination application.</p>
+                <p>Accepted formats: JPG, PNG, or PDF. Maximum file size: 10 MB.</p>
+                {paymentProofName && <p className="admissions-photo-name">Selected: {paymentProofName}</p>}
+                {paymentProofError && <p className="field-error" role="alert">{paymentProofError}</p>}
+              </div>
+              <input name="payment_proof" type="file" accept="image/jpeg,image/png,application/pdf,.jpg,.jpeg,.png,.pdf" onChange={onPaymentProofChange} aria-describedby="payment-proof-help" />
+              <span id="payment-proof-help" className="sr-only">Optional payment receipt. JPEG, PNG, or PDF, maximum 10 MB. You can submit without uploading a receipt.</span>
+            </div>
+          </fieldset>
+
           <label className="admissions-honeypot" aria-hidden="true">Leave this field empty<input name="website" tabIndex={-1} autoComplete="off" /></label>
           <div className="admissions-submit-notes">
             <strong>Before submitting</strong>
             <p>Check that all information is correct and that the uploaded image is a passport headshot, not a full-body picture.</p>
-            <p>A PDF copy of the completed form and the passport photograph will be emailed to the applicant’s email address, contactus@adebolacollege.org, and adebolacollege@gmail.com.</p>
+            <p>Proof of payment is optional. You can upload it now or submit the application without it.</p>
+            <p>A PDF copy of the completed form and the passport photograph will be emailed to the applicant and the College. Any uploaded payment receipt is stored privately and can be viewed by the Main Admin from the Admissions Applications dashboard.</p>
           </div>
           <button className="btn btn-primary admissions-submit" type="submit" disabled={pending}>
             {pending ? 'Submitting and emailing application…' : 'Submit registration'}

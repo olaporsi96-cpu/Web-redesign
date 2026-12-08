@@ -16,6 +16,7 @@ const mainAdminOnlyRoutes = [
   '/admin/media',
   '/admin/calendar',
   '/admin/website-settings',
+  '/admin/admissions',
 ];
 
 function requiredPermissions(pathname) {

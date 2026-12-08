@@ -57,3 +57,13 @@ The Admin entry point `/admin/login` presents separate Main Admin and Sub-Admin 
 ## Deployment boundaries
 
 The build archive intentionally does not include Supabase migration SQL. Database migration review/application is a separate step in the Supabase Dashboard for the correct project. No cPanel deployment, DNS change, database operation, or live-account password change is performed by building this archive.
+
+## Standardized examination applications and payment proof
+
+The public standardized-examination application form accepts an optional payment-proof file after the required passport photograph. Receipts may be JPEG, PNG, or PDF up to 10 MB. Submission remains possible when no receipt is attached. Both candidate files are uploaded server-side to the existing private Supabase Storage bucket configured by `ADMISSIONS_PAYMENT_PROOF_BUCKET` (defaults to `Proof of Payment`). The bucket must allow `image/jpeg`, `image/png`, and `application/pdf`, with a 10 MB limit.
+
+Each new application is saved in `public.standardized_exam_applications`. Apply `supabase/migrations/20261208000100_standardized_exam_applications.sql` once to the intended LIVE Supabase project before deploying this code. The SQL migration is idempotent for the objects it creates, but production migration history should still be checked before rerunning it.
+
+The Main Admin can review new applications at `/admin/admissions`. This route is restricted to an enabled Main Admin; Sub-Admins cannot access it. The dashboard creates five-minute signed URLs for the passport image and optional receipt from the private bucket. Applications submitted before the feature was deployed remain email-only and are not automatically imported into the new table.
+
+Set `ADMISSIONS_PAYMENT_PROOF_BUCKET` to the exact Supabase Storage Bucket ID. Keep `SUPABASE_SERVICE_ROLE_KEY` (or `SUPABASE_SECRET_KEY`) server-only. These credentials are used by server actions only after verifying the signed-in user's enabled Main Admin profile for the dashboard; public application submissions use the server-side upload action. Never expose the secret in a `NEXT_PUBLIC_` variable.
