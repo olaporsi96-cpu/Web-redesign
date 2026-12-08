@@ -29,13 +29,15 @@ test('Admissions page uses standardized-test wording, current fees and the corre
   assert.doesNotMatch(page, /0008456903|contactus@adebola\.org/i, 'Admissions must not retain the superseded bank details or email.');
 });
 
-test('standardized registration form validates and collects applicant email, 11-digit NIN and passport headshot', () => {
+test('standardized registration form validates and collects applicant email, 11-digit NIN, passport and optional receipt', () => {
   const form = fs.readFileSync(path.join(root, 'components', 'standardized-exam-forms.js'), 'utf8');
   const action = fs.readFileSync(path.join(root, 'app', 'admissions', 'actions.js'), 'utf8');
 
   assert.match(form, /name="applicant_email" type="email"/);
   assert.match(form, /name="nin"[^>]*pattern="\[0-9\]\{11\}"/);
   assert.match(form, /name="passport_photo" type="file"/);
+  assert.match(form, /name="payment_proof"/);
+  assert.match(form, /Proof of payment \(optional\)/);
   assert.match(form, /name="maiden_name"/);
   assert.match(form, /name="serial_number"/);
   assert.match(form, /name="jamb_subjects"/);
@@ -44,9 +46,12 @@ test('standardized registration form validates and collects applicant email, 11-
   assert.match(action, /contactus@adebolacollege\.org/);
   assert.match(action, /adebolacollege@gmail\.com/);
   assert.match(action, /validPassportPhoto/);
-  assert.match(action, /attachments: attachment/);
+  assert.match(action, /const attachments = \[/);
+  assert.match(action, /filename: `Adebola-\$\{exam\}-application\.pdf`/);
+  assert.match(action, /filename: `Adebola-passport-photo\./);
+  assert.match(action, /attachments,\s*replyTo: applicantEmail/);
+  assert.match(action, /MAX_PAYMENT_PROOF_SIZE = 10 \* 1024 \* 1024/);
 });
-
 
 test('Admin price settings use current Supabase fee bands and secure Main Admin RPC', () => {
   const adminAction = fs.readFileSync(path.join(root, 'app', 'admin', '(protected)', 'settings', 'exam-pricing-actions.js'), 'utf8');
@@ -72,9 +77,12 @@ test('Student checkout uses server-issued signed proofs, active student checks, 
   assert.match(catalogue, /catalogue-checkout-success/);
 });
 
-test('Admissions server action accepts the 2 MB headshot within the Next body limit', () => {
+test('Admissions server action body limit accommodates the 2 MB passport and optional 10 MB receipt', () => {
   const config = fs.readFileSync(path.join(root, 'next.config.mjs'), 'utf8');
-  assert.match(config, /bodySizeLimit: '5mb'/);
+  const action = fs.readFileSync(path.join(root, 'app', 'admissions', 'actions.js'), 'utf8');
+  assert.match(config, /bodySizeLimit: '15mb'/);
+  assert.match(action, /MAX_PHOTO_SIZE = 2 \* 1024 \* 1024/);
+  assert.match(action, /MAX_PAYMENT_PROOF_SIZE = 10 \* 1024 \* 1024/);
 });
 
 test('Employment enquiry CTA opens the internal Contact Us form', () => {

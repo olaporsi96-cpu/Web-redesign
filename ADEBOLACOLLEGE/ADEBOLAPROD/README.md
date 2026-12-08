@@ -1,98 +1,69 @@
-# Adebola College website
+# Adebola College production application
 
-The website uses Next.js 16 App Router, React 19, and Supabase Auth/Postgres. Run commands from this directory.
+The application is a Next.js 16 App Router server application using React 19 and Supabase Auth/Postgres. Run commands from this directory.
 
-## Local development
+## Production release target
 
-Install dependencies and run the local app:
+The production site is `https://adebolacollege.org`. The production Supabase project reference is `wgixuojzjznktfbqelza`.
 
-```bash
-npm ci
-npm run dev
-```
+This project is deployed as a **Node.js application in Namecheap cPanel**, not as a static website. Use the existing LIVE application shown in cPanel **Setup Node.js App**. Do not substitute the staging app or its application root. Record the exact LIVE application root from cPanel; it is not hard-coded in this package.
 
-Available checks:
+The production build is created by GitHub Actions on Linux using Node.js `22.23.5`, the production Supabase URL/publishable key, and `NEXT_PUBLIC_SITE_URL=https://adebolacollege.org`. The release archive contains the compiled `.next` output and the runtime files. It intentionally excludes `node_modules`, private `.env*` files, Git history, tests, and Supabase migration files.
 
-```bash
-npm test
-npm run build
-```
+## Supabase and server environment
 
-There are no separate lint, TypeScript, or security-scan scripts in `package.json`.
+The final December 2026 database migration must already have been reviewed and applied successfully to the intended LIVE Supabase project before deployment. Do not upload SQL migration files into the Node application root, and do not rerun an already-applied migration. This archive does not execute database migrations.
 
-## Supabase configuration
+In cPanel's Node.js application environment, configure the production values:
 
-Configure these variables in the local environment:
+- `NEXT_PUBLIC_SUPABASE_URL` — `https://wgixuojzjznktfbqelza.supabase.co`
+- `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` — the LIVE project's publishable key; it must match the key used for this production build
+- `NEXT_PUBLIC_SITE_URL` — `https://adebolacollege.org`
+- `SUPABASE_SERVICE_ROLE_KEY` — LIVE service-role secret; server-side only, never place it in browser code or a public file
+- `RESEND_API_KEY` — server-side Resend API key
+- `CONTACT_FROM_EMAIL` — verified sender address for application emails
+- `E_LEARNING_ADMIN_EMAIL` — approved recipient for pending E-Learning order notifications
+- `SUB_ADMIN_ARCHIVING_ENABLED` — only set to `true` if the matching account-archiving database migration is installed in LIVE
 
-- `NEXT_PUBLIC_SUPABASE_URL`
-- `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
-- `NEXT_PUBLIC_SITE_URL` — the application origin used when creating student and Sub-Admin invitations.
-- `SUPABASE_SERVICE_ROLE_KEY` — server-only; used by invitation actions. Never expose it to browser code or commit it.
-- `SUB_ADMIN_ARCHIVING_ENABLED` — optional feature flag; set to `true` only after the matching database migration is installed.
-- `RESEND_API_KEY` — server-only Resend API key for application transaction emails.
-- `CONTACT_FROM_EMAIL` — verified sender address for application transaction emails.
-- `E_LEARNING_ADMIN_EMAIL` — explicitly approved recipient for pending course-order notifications.
+The two `NEXT_PUBLIC_` Supabase values are embedded in the client bundle at build time. The cPanel values must match the LIVE values used by this build. Never put the service-role key, Resend key, or other private secrets in a `NEXT_PUBLIC_` variable. Supabase Auth invitation/confirmation/recovery email delivery also depends on the LIVE Supabase Auth email provider and redirect allow-list; configuring Resend for application emails does not configure Supabase Auth email delivery.
 
-Use `.env.example` as a names-and-placeholders reference and configure the local application origin before sending invitations. Local and staging must use the approved development/TEST Supabase project, never the LIVE project. Do not copy secret values into `.env.example`, source control, or reports.
+## Namecheap cPanel deployment
 
-`NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` are embedded in client bundles at build time; build a staging package with the approved TEST project values. Keep `SUPABASE_SERVICE_ROLE_KEY` and `RESEND_API_KEY` server-only and configure them in the runtime environment, not the browser bundle or deployment archive. Application transaction email uses Resend and requires all three Resend-related variables above. Configure Supabase Auth email separately in the TEST project's Authentication SMTP settings (or an officially supported Send Email Hook); setting `RESEND_API_KEY` does not configure Auth invitations, confirmations, or password recovery. Use a verified sender, correct staging redirect allow-list, and inspect both Supabase Auth and Resend delivery logs. Email delivery and allowed origins have not been verified end to end.
+1. **Back up the current LIVE application first.** In cPanel Setup Node.js App, identify the existing production application for `adebolacollege.org`. Record its exact application root, Node.js version, application URL, and startup file. Do not deploy to `adebola-staging` or create a second app unless the owner explicitly intends that.
+2. In File Manager, upload `adebola-production-build.tar.gz` to the LIVE application root and extract its contents **directly into that root**. Do not create an extra nested folder. Verify that `package.json`, `package-lock.json`, `server.js`, `next.config.mjs`, `proxy.js`, `public/`, and `.next/` are at the application root.
+3. In Setup Node.js App, keep/select Node.js `22.23.5` (or a compatible supported version at least `20.9.0`), Production mode, the existing LIVE application root and `adebolacollege.org` application URL, and startup file `server.js`. Passenger supplies the `PORT` value; **do not set a fixed port**.
+4. Install production dependencies once, from the application root. Preferred cPanel Terminal command: `npm ci --omit=dev`. Alternatively, use cPanel's Run NPM Install control if Terminal is unavailable. Do not run both methods. The prebuilt `.next` output is already present; do not rebuild on Windows or run `npm run build` in the hosting file manager.
+5. Confirm the production environment variables above are set in the existing Node.js app settings. Keep all private secrets server-side.
+6. Restart the application from Setup Node.js App. Test the public site, `/admin/login` portal chooser, Main Admin sign-in, Sub-Admin sign-in, a Sub-Admin dashboard section allowed by that account's existing permissions, a section the account is not allowed to access, student login, Admissions submission, and both student/guest E-Learning payment-proof flows.
+7. If any test fails, capture the exact error and check cPanel Passenger/application logs before changing database roles or recreating accounts.
 
-## Namecheap cPanel staging deployment
+Do not upload this Node.js application as a static Netlify site. Do not delete existing uploads or persistent storage objects as part of extracting this application archive. Preserve the existing cPanel environment settings and back up the current release so rollback is possible.
 
-The staging application is `https://staging.adebolacollege.org`, with cPanel application root `adebola-staging`, Node.js `22.23.5`, and startup file `server.js`. Next.js 16.4.5 requires Node.js `>=20.9.0`, so the specified host runtime is compatible.
+## Build and automated test commands
 
-The build pins `@next/swc-wasm-nodejs` to the exact Next.js version as a fallback for Linux systems where native SWC cannot load because of shared-library compatibility. `npm run build` uses Webpack because Next.js requires native bindings for Turbopack when only WASM bindings are available. This workaround does not replace verifying the build on the target Linux/Node environment.
+The project defines:
 
-1. Build in the existing cPanel Linux Node.js `22.23.5` environment, or another verified Linux environment—not on Windows. From the application root, run `npm ci`, configure the approved TEST project's `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, and `NEXT_PUBLIC_SITE_URL=https://staging.adebolacollege.org`, then run `npm test` and `npm run build`.
-2. Package the successful Linux production build with the app runtime files, `public`, `.next` production output, `proxy.js`, `utils`, `package.json`, `package-lock.json`, `next.config.mjs`, `server.js`, and safe configuration/documentation. Exclude `.env.local`, every other private `.env` file, `node_modules`, `.git`, local caches, test/maintenance artifacts, and unrelated projects. Keep the output folder outside this application directory.
-3. In cPanel **Setup Node.js App**, select Node.js `22.23.5`, Production mode, application root `adebola-staging`, application URL `staging.adebolacollege.org`, and startup file `server.js`.
-4. Upload the deployment archive to the application root and extract its contents directly there. Use cPanel's production dependency installation (`npm ci --omit=dev`) and set the staging environment variables in the Node.js application settings. Set the public Supabase URL/key to the approved TEST project; set `NEXT_PUBLIC_SITE_URL` to the staging origin; set the TEST `SUPABASE_SERVICE_ROLE_KEY` only as a server-side environment variable. Do not configure production Supabase credentials on staging.
-5. Restart the application and verify public pages, Supabase login/invitation redirects, role-restricted Admin/Student routes, and Supabase Storage flows. Configure the TEST Supabase Auth email provider and allow-list the staging origin and required callback routes before email-flow testing.
+- `npm ci` — install dependencies for development/build/test
+- `npm test` — run unit and browser acceptance tests
+- `npm run build` — production Next.js Webpack build
+- `npm start` — start the Passenger-compatible Node server via `server.js`
 
-This project uses the normal Next.js production build and the Passenger `server.js` entry; standalone output is not enabled. Passenger must provide `PORT`; the server validates and listens on that value. Do not set a fixed port. No cPanel deployment, DNS change, or database operation is performed by these instructions.
+The release workflow runs the Linux production build, starts the resulting server, runs all unit/browser acceptance tests, verifies `.next/BUILD_ID`, and packages the application. A successful CI run verifies the build and automated acceptance suite; it does not by itself verify LIVE DNS, cPanel runtime settings, the actual live Sub-Admin credentials, outbound email delivery, or live student payment transactions.
 
-## Implemented application areas
+## Sub-Admin access behavior
 
-- Public school information pages, admissions sample-paper links, and Contact Us.
-- Main-Admin-only Website Settings for public contact details and the homepage hero, backed by validated database settings and private image storage.
-- Supabase email/password sign-in for Main Admin, Sub-Admins, and invited students.
-- Server-side Admin route checks, permission-checked server actions, and RLS-backed data access.
-- Student records, Admin result entry/status changes, student-specific released results, result slips, and browser printing.
-- Course and lesson catalogue/management, protected PDF/MP4 lesson materials, student payment submissions, guest order requests, Admin review, manual course-access grants, and manual-grant revocation.
-- Database query loading/error states and successful empty states for the data-backed views.
+The Admin entry point `/admin/login` presents separate Main Admin and Sub-Admin choices. Main Admin sign-in remains at `/admin/login/main`; invited Sub-Admins sign in at `/admin/login/sub-admin`. The Sub-Admin application still checks the existing Supabase profile role and reads the assigned permission rows. It does not elevate a Sub-Admin to Main Admin and does not recreate or reset an account. A real account must already have the correct `sub_admin` profile role, be enabled, and have its permissions assigned in the LIVE database.
 
-The application does not create sample students, courses, lessons, results, payments, or dashboard statistics. Contact Us retains the client-provided numbers `+2348035364720` and `+2348033628755`. The Admissions document provides the CBT account number `0008456903` and `contactus@adebola.org`; confirm those details with the owner before publication. No playable JSSENG111 MP4 was present in the workspace, so the course and lesson must not be published until the real video is attached through Admin > Course Materials. Employment-specific source copy was not supplied; that page only directs enquiries to the College without inventing employment terms.
+## Deployment boundaries
 
-## Database migrations and release status
+The build archive intentionally does not include Supabase migration SQL. Database migration review/application is a separate step in the Supabase Dashboard for the correct project. No cPanel deployment, DNS change, database operation, or live-account password change is performed by building this archive.
 
-Local migration files, in dependency order:
+## Standardized examination applications and payment proof
 
-1. `supabase/migrations/20261101000100_initial_portal_schema.sql` — profiles, students, results, base Admin permissions, RLS, and bootstrap-function definition.
-2. `supabase/migrations/20261103000100_atomic_result_save.sql` — atomic result and subject save function.
-3. `supabase/migrations/20261104000100_admin_rbac.sql` — granular permissions and Sub-Admin enable/disable operations.
-4. `supabase/migrations/20261104000300_student_invites.sql` — invited-student profile and record creation.
-5. `supabase/migrations/20261104000400_enabled_main_admin.sql` — enabled-state enforcement for Main Admin database authorization.
-6. `supabase/migrations/20261105000100_course_learning_payments.sql` — courses, lessons, materials, access grants, student/guest orders, storage buckets, policies, and RPCs.
-7. `supabase/migrations/20261105000200_public_calendar_and_learning_video.sql` — public calendar and featured learning video configuration, policies, and storage bucket.
-8. `supabase/migrations/20261106000100_release_permission_dependency.sql` — requires result-release permission to be assigned together with result-management permission.
-9. `supabase/migrations/20261107000100_admin_workflows_and_calendar.sql` — Admin workflow and calendar authorization updates.
-10. `supabase/migrations/20261108000100_enable_assigned_sub_admin_permissions.sql` — RLS access based on assigned Sub-Admin permissions.
-11. `supabase/migrations/20261109000100_recoverable_account_archiving.sql` — recoverable student and Sub-Admin account archiving.
-12. `supabase/migrations/20261123000100_guest_course_entitlements_and_expiry.sql` — additive TEST-only guest entitlements, seven-day paid expiry, receipt-required guest orders, account type, lesson details, secure access verification, initial entitlement management functions, and Website Settings persistence.
-13. `supabase/migrations/20261124000100_security_and_settings.sql` — legacy RPC restrictions, audited individual/bulk revocation, repurchase audit history, Main-Admin-only Website Settings writes, private image-storage permissions, and guarded content deletion.
-14. `supabase/migrations/20261125000100_uuid_safe_course_payment_settings.sql` — adds the payment account type and uses the existing settings row without assuming its primary-key type.
-15. `supabase/migrations/20261125000200_course_lesson_metadata_alignment.sql` — repeat-safe repair for lesson description and duration columns plus the metadata-aware lesson-save RPC required by Admin and the public E-Learning catalogue.
+The public standardized-examination application form accepts an optional payment-proof file after the required passport photograph. Receipts may be JPEG, PNG, or PDF up to 10 MB. Submission remains possible when no receipt is attached. Both candidate files are uploaded server-side to the existing private Supabase Storage bucket configured by `ADMISSIONS_PAYMENT_PROOF_BUCKET` (defaults to `Proof of Payment`). The bucket must allow `image/jpeg`, `image/png`, and `application/pdf`, with a 10 MB limit.
 
-Migration files do not prove that the matching schema is installed in Supabase. The TEST schema, migration history, and storage policies have not been inspected or changed as part of this implementation. Do not assume TEST is ready for end-to-end testing, and do not apply migrations as part of packaging or cPanel deployment. Before staging release, have the TEST schema, migration history/order, and RLS/storage policies reviewed and updated only through the separately approved database process. The one-time Main Admin bootstrap must not be rerun.
+Each new application is saved in `public.standardized_exam_applications`. Apply `supabase/migrations/20261208000100_standardized_exam_applications.sql` once to the intended LIVE Supabase project before deploying this code. The SQL migration is idempotent for the objects it creates, but production migration history should still be checked before rerunning it.
 
-For the staging E-Learning and Website Settings update, first run the read-only `supabase/preflight/20261124000100_security_and_settings_preflight.sql` in the Supabase Dashboard with the TEST project selected. Confirm the existing private `course-materials` (50 MB) and `course-payment-proofs` (10 MB) bucket settings, the `lessons_title_check` definition, all required base RPCs/policies, and any existing Website Settings objects or Storage policies. Only after preflight and migration review pass, apply migration `20261123000100_guest_course_entitlements_and_expiry.sql`, followed by `20261124000100_security_and_settings.sql`, to TEST. Do not run either migration against LIVE. The first migration adds lesson description/duration fields and extends the existing lesson-title limit to 140 characters (the supplied title is 106 characters); existing lesson rows and descriptions are preserved. It also adds the `get_guest_course_access(text)` service-role-only RPC and requires the five-argument payment-review RPC for approval. Both migrations revoke execution from the legacy four-argument guest-order and payment-review signatures, so all approvals use the expiry-aware path. Website settings are publicly readable content, writable only through a Main-Admin-checked RPC, and the hero image is held in a private bucket served through a server-side image endpoint. No TEST database operation was performed by this implementation.
+The Main Admin can review new applications at `/admin/admissions`. This route is restricted to an enabled Main Admin; Sub-Admins cannot access it. The dashboard creates five-minute signed URLs for the passport image and optional receipt from the private bucket. Applications submitted before the feature was deployed remain email-only and are not automatically imported into the new table.
 
-Guest buyers submit a private receipt before an order is created. Admins can approve a guest without linking a student profile; the app stores only a SHA-256 token digest and emails the bearer link after approval. Student and guest paid access expires exactly seven days after the database approval timestamp. Manual grants remain non-expiring unless revoked; revocation actor, timestamp, and reason are retained, including across student repurchase. Protected lesson pages recheck access server-side and issue private material URLs lasting 300 seconds. An already-issued Storage URL cannot be invalidated immediately; after revocation it may remain usable for up to five minutes, after which a fresh request is denied. Private URLs and download controls reduce casual copying, but cannot prevent external screen recording.
-
-After the migration is applied to TEST, use Admin > Courses to create the supplied course `JSS1 English Language` (category `JSS`, price `500` NGN), then Admin > Lessons to create lesson code `JSSENG111`, title `Speech Work: Introduction to Speech (Production of Vowel and Consonant Sounds) Knowledge and Understanding`, and duration `45` minutes. Copy the supplied skills, prerequisites, and recommended textbooks into the lesson description from `docs/client-content/eLearning-Lesson-JSS-ENG111.docx`. Keep the course and lesson unpublished until the real MP4 is uploaded to private `course-materials`; do not commit the video or seed course records in a migration.
-
-The owner supplied LIVE Supabase project reference `wgixuojzjznktfbqelza`. This task is limited to TEST; LIVE has not been accessed, verified, or modified. No production migration or database operation is authorized by this repository documentation.
-
-## Content provenance
-
-Keep the supplied school assets and entrance examination sample papers. The Admissions update follows the supplied source document. Confirm its CBT account details and `contactus@adebola.org` with the owner before publication. No employment-specific source document was supplied, so the Employment page avoids inventing job terms. Other school history and marketing claims are not independently verified by this implementation.
+Set `ADMISSIONS_PAYMENT_PROOF_BUCKET` to the exact Supabase Storage Bucket ID. Keep `SUPABASE_SERVICE_ROLE_KEY` (or `SUPABASE_SECRET_KEY`) server-only. These credentials are used by server actions only after verifying the signed-in user's enabled Main Admin profile for the dashboard; public application submissions use the server-side upload action. Never expose the secret in a `NEXT_PUBLIC_` variable.

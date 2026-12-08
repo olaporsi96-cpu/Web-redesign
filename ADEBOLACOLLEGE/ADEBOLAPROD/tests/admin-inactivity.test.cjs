@@ -13,7 +13,7 @@ test('Admin workspace signs out after 30 minutes without activity', () => {
   assert.match(shell, /touchstart/);
   assert.match(shell, /mousemove/);
   assert.match(shell, /auth\.signOut\(\)/);
-  assert.match(shell, /admin\/login\/main\?reason=inactivity/);
+  assert.match(shell, /admin\/login\?reason=inactivity/);
 });
 
 test('Admin activity is synchronized between tabs and cleared on manual logout', () => {

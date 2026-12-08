@@ -304,7 +304,7 @@
 .admin-portal-option { display: grid; align-content: start; gap: 0.4rem; min-height: 118px; padding: 1rem; border: 1px solid #dfe5ef; border-radius: 12px; background: #f9fbff; text-align: left; }
 .admin-portal-option:hover { border-color: #9ab4eb; background: #f0f5ff; }
 .admin-portal-option strong { color: #1c3158; font-size: 0.95rem; }
-.admin-portal-option span { color: #6e7c91; font-size: 0.75rem; }
+.admin-portal-option span { color: #53647d; font-size: 0.75rem; }
 .admin-demo-account { width: 100%; display: grid; justify-items: stretch; gap: 0.8rem; padding: 1rem; border: 1px solid var(--admin-line); border-radius: 12px; background: #f9fbff; text-align: left; }
 .admin-demo-account > strong { color: #1c3158; }
 .admin-demo-account > span { color: var(--admin-muted); font-size: 0.75rem; }
@@ -575,3 +575,55 @@ html:has(.admin-app-results) { overflow-x: clip; }
 .course-curriculum-description { display: block; max-width: 34rem; margin-top: 0.35rem; color: var(--admin-muted); white-space: pre-wrap; overflow-wrap: anywhere; }
 .course-video-dialog { width: min(760px, calc(100% - 2rem)); max-height: min(90vh, 900px); overflow-y: auto; }
 .course-video-dialog > .admin-panel { padding: 1.25rem; }
+
+/* Standardized examination applications — Main Admin workspace */
+.admissions-applications-panel { overflow: hidden; }
+.admissions-applications-toolbar { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; padding: 1.1rem 1.25rem; }
+.admissions-applications-toolbar h2 { margin: 0; }
+.admissions-applications-toolbar p { margin: 0.4rem 0 0; color: var(--admin-muted, #68758a); font-size: 0.8rem; }
+.admissions-applications-filters { display: flex; align-items: end; gap: 0.9rem; padding: 0 1.25rem 1rem; }
+.admissions-applications-filters .admin-search { flex: 1; min-width: 190px; }
+.admissions-exam-filter { display: grid; gap: 0.35rem; min-width: min(100%, 250px); color: var(--admin-text, #29364b); font-size: 0.76rem; font-weight: 700; }
+.admissions-exam-filter select { min-height: 42px; border: 1px solid var(--admin-line); border-radius: 8px; padding: 0.55rem 0.7rem; background: var(--admin-panel, #fff); color: var(--admin-text, #29364b); }
+.admissions-applications-table { min-width: 930px; }
+.admissions-proof-present { display: inline-flex; border-radius: 999px; padding: 0.25rem 0.55rem; background: #e8f7ef; color: #14643a; font-size: 0.7rem; font-weight: 800; }
+.admissions-proof-missing { color: var(--admin-muted, #68758a); font-size: 0.75rem; }
+.admissions-application-detail { margin-top: 1.1rem; padding: 1.2rem; }
+.admissions-detail-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; }
+.admissions-detail-heading h2 { margin: 0; }
+.admissions-detail-heading p { margin: 0.35rem 0 0; color: var(--admin-muted, #68758a); font-size: 0.8rem; }
+.admissions-admin-files { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin: 1rem 0 1.25rem; }
+.admissions-admin-file-card { display: grid; align-content: start; justify-items: start; gap: 0.55rem; min-width: 0; padding: 1rem; border: 1px solid var(--admin-line); border-radius: 11px; background: var(--admin-panel, #fff); }
+.admissions-admin-file-card h3, .admissions-admin-fields h3 { margin: 0; color: var(--admin-text, #29364b); font-size: 0.92rem; }
+.admissions-admin-file-card a { color: var(--admin-accent, #2458a6); font-size: 0.8rem; font-weight: 700; overflow-wrap: anywhere; }
+.admissions-admin-file-card small { color: var(--admin-muted, #68758a); overflow-wrap: anywhere; }
+.admissions-admin-image-link { display: block; max-width: 100%; }
+.admissions-admin-image-link img { display: block; max-width: 100%; width: auto; height: auto; max-height: 290px; object-fit: contain; border: 1px solid var(--admin-line); border-radius: 8px; background: #f5f6f8; }
+.admissions-admin-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.8rem; margin: 1rem 0 1.4rem; }
+.admissions-admin-summary > div { min-width: 0; display: grid; gap: 0.25rem; padding: 0.75rem; border: 1px solid var(--admin-line); border-radius: 9px; }
+.admissions-admin-summary span { color: var(--admin-muted, #68758a); font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.035em; }
+.admissions-admin-summary strong { color: var(--admin-text, #29364b); font-size: 0.8rem; overflow-wrap: anywhere; }
+.admissions-admin-summary code { font-size: 0.69rem; }
+.admissions-admin-fields { display: grid; gap: 0.65rem; }
+.admissions-admin-fields .detail-list { margin: 0; }
+.admissions-application-detail .detail-list dd { overflow-wrap: anywhere; white-space: pre-wrap; }
+@media (max-width: 760px) {
+  .admissions-applications-toolbar, .admissions-detail-heading { flex-direction: column; }
+  .admissions-applications-filters { align-items: stretch; flex-direction: column; }
+  .admissions-exam-filter { min-width: 0; }
+  .admissions-admin-files { grid-template-columns: minmax(0, 1fr); }
+  .admissions-admin-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 420px) {
+  .admissions-admin-summary { grid-template-columns: minmax(0, 1fr); }
+}
+:root[data-theme='dark'] .admissions-proof-present { background: #183e30; color: #9ce4bd; }
+:root[data-theme='dark'] .admissions-admin-file-card,
+:root[data-theme='dark'] .admissions-admin-summary > div { background: var(--admin-panel); }
+
+.admissions-application-detail .detail-list > div { display: grid; grid-template-columns: minmax(150px, 0.35fr) minmax(0, 1fr); gap: 0.75rem; padding: 0.65rem 0; border-bottom: 1px solid var(--admin-line); font-size: 0.76rem; }
+.admissions-application-detail .detail-list dt { color: var(--admin-muted); font-weight: 700; }
+.admissions-application-detail .detail-list dd { margin: 0; color: var(--admin-text); overflow-wrap: anywhere; white-space: pre-wrap; }
+@media (max-width: 520px) { .admissions-application-detail .detail-list > div { grid-template-columns: minmax(0, 1fr); gap: 0.2rem; } }
+:root[data-theme='dark'] .admissions-application-detail .detail-list dt,
+:root[data-theme='dark'] .admissions-application-detail .detail-list dd { color: #c3cede; }

@@ -128,7 +128,7 @@ export default function LearningCatalogue({ courses, lessons, paymentSettings })
         .uploadToSignedUrl(upload.path, upload.token, proof, { contentType: mimeType });
       if (uploadError) throw new Error(uploadError.message);
       uploadedStudentProofPath = upload.path;
-      const result = await submitCourseOrder(selectedCourse, reference.trim(), path);
+      const result = await submitCourseOrder(selectedCourse, reference.trim(), upload.path);
       if (!result.ok) throw new Error(result.error);
       uploadedStudentProofPath = '';
       setMessageType('success');
